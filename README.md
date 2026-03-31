@@ -53,8 +53,6 @@ src/
 | `/profile/:id`   | Rough sketch    | User profile page               |
 | `/listing/:id`   | Rough sketch    | Individual listing detail page  |
 
-Every page beyond Landing has a basic visual layout with placeholder data. They need real logic, API integration, and polish.
-
 ## Team
 
 | Name | Role |
