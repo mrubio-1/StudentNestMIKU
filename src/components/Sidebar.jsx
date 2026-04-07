@@ -1,0 +1,43 @@
+import { Link, useLocation } from "react-router-dom";
+import { Search, PenSquare, Mail, UserCircle } from "lucide-react";
+
+const navItems = [
+  { icon: Search, to: "/map", label: "Search" },
+  { icon: PenSquare, to: "/dashboard", label: "Post" },
+  { icon: Mail, to: "/messages", label: "Messages" },
+  { icon: UserCircle, to: "/profile/me", label: "Profile" },
+];
+
+export default function Sidebar() {
+  const location = useLocation();
+
+  return (
+    <aside className="w-16 bg-purple-900 flex flex-col items-center py-6 gap-6 shrink-0">
+      <div className="w-10 h-10 bg-yellow-400 rounded-lg flex items-center justify-center mb-4">
+        <span className="text-purple-900 font-extrabold text-xs leading-none tracking-tight">
+          SN
+        </span>
+      </div>
+
+      <div className="flex flex-col gap-2 flex-1">
+        {navItems.map(({ icon: Icon, to, label }) => {
+          const active = location.pathname === to;
+          return (
+            <Link
+              key={to}
+              to={to}
+              title={label}
+              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${
+                active
+                  ? "bg-purple-700 text-white shadow-lg"
+                  : "text-purple-300 hover:bg-purple-800 hover:text-white"
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+            </Link>
+          );
+        })}
+      </div>
+    </aside>
+  );
+}

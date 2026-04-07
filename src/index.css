@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
 
 @keyframes blob {
   0% { transform: translate(0, 0) scale(1); }
