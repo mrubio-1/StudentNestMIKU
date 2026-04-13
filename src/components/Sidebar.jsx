@@ -20,20 +20,22 @@ export default function Sidebar() {
       </div>
 
       <div className="flex flex-col gap-2 flex-1">
-        {navItems.map(({ icon: Icon, to, label }) => {
-          const active = location.pathname === to;
+        {navItems.map((item) => {
+          const active = location.pathname === item.to;
+          const NavIcon = item.icon;
+
           return (
             <Link
-              key={to}
-              to={to}
-              title={label}
+              key={item.to}
+              to={item.to}
+              title={item.label}
               className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${
                 active
                   ? "bg-purple-700 text-white shadow-lg"
                   : "text-purple-300 hover:bg-purple-800 hover:text-white"
               }`}
             >
-              <Icon className="w-5 h-5" />
+              <NavIcon className="w-5 h-5" />
             </Link>
           );
         })}
