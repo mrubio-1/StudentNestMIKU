@@ -51,8 +51,8 @@ export default function Dashboard() {
                 </span>
               </div>
               <p className="mt-4 text-sm leading-7 text-slate-300">
-                Firebase has an authenticated session for this device, and your
-                LSU email passed verification.
+                You&apos;re signed in on this device and your LSU email is
+                verified.
               </p>
             </div>
           </div>

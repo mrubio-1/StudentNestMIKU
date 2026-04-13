@@ -20,7 +20,22 @@ function getVerificationRedirectUrl() {
     return null;
   }
 
-  return `${window.location.origin}/login?verified=1`;
+  const url = new URL(window.location.href);
+
+  if (
+    url.hostname === "127.0.0.1" ||
+    url.hostname === "::1" ||
+    url.hostname === "[::1]" ||
+    url.hostname === "0.0.0.0"
+  ) {
+    url.hostname = "localhost";
+  }
+
+  url.pathname = "/login";
+  url.search = "?verified=1";
+  url.hash = "";
+
+  return url.toString();
 }
 
 export async function sendStudentVerificationEmail(user) {
@@ -61,11 +76,11 @@ export function getFriendlyAuthError(error) {
     case "auth/missing-password":
       return "Enter your password to continue.";
     case "auth/operation-not-allowed":
-      return "Enable Email/Password sign-in in Firebase Authentication before testing this flow.";
+      return "Email/password sign-in is not enabled yet for this project.";
     case "auth/too-many-requests":
       return "Too many attempts were made. Wait a bit and try again.";
     case "auth/user-disabled":
-      return "This account has been disabled in Firebase.";
+      return "This account has been disabled.";
     case "auth/weak-password":
       return "Use a stronger password with at least 6 characters.";
     default:

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, Mail, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Mail } from "lucide-react";
 import { signInWithEmailAndPassword, signOut } from "firebase/auth";
 import Navbar from "../components/Navbar";
 import { auth } from "../lib/firebase";
@@ -11,12 +11,6 @@ import {
   sendStudentVerificationEmail,
 } from "../lib/auth";
 import { useAuth } from "../hooks/useAuth";
-
-const trustPoints = [
-  "Only @lsu.edu accounts can get in.",
-  "Unverified accounts are blocked from protected pages.",
-  "Firebase keeps your session signed in on this device.",
-];
 
 export default function Login() {
   const navigate = useNavigate();
@@ -32,9 +26,9 @@ export default function Login() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState(
     cameFromVerification
-      ? "Your LSU email has been verified. You can log in now."
+      ? "Email verified. You can log in now."
       : verificationRequired
-        ? "Verify your @lsu.edu email before using StudentNest."
+        ? "Check your LSU inbox, verify your email, then log in."
         : "",
   );
   const [submitting, setSubmitting] = useState(false);
@@ -65,9 +59,8 @@ export default function Login() {
 
       if (!currentUser?.emailVerified) {
         await signOut(auth);
-        setMessage(
-          "Your account exists, but your LSU email is not verified yet. Check your inbox before logging in.",
-        );
+        await refreshUser();
+        setError("Check your LSU inbox and verify your email before logging in.");
         return;
       }
 
@@ -100,14 +93,11 @@ export default function Login() {
         normalizedEmail,
         password,
       );
-      const result = await sendStudentVerificationEmail(credentials.user);
+      await sendStudentVerificationEmail(credentials.user);
       await signOut(auth);
+      await refreshUser();
 
-      setMessage(
-        result.redirectedBackToApp
-          ? "Verification email sent. After you confirm it, Firebase will bring you back here to log in."
-          : "Verification email sent. Firebase could not attach the local redirect, so verify from your inbox and then return here to log in.",
-      );
+      setMessage("Verification email sent. Check your LSU inbox.");
     } catch (firebaseError) {
       setError(getFriendlyAuthError(firebaseError));
     } finally {
@@ -124,30 +114,13 @@ export default function Login() {
 
         <div className="relative mx-auto grid min-h-[calc(100vh-4rem)] max-w-7xl gap-12 px-4 py-12 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8 lg:py-20">
           <div className="flex flex-col justify-center">
-            <div className="inline-flex w-fit items-center gap-2 rounded-full border border-purple-400/30 bg-purple-400/10 px-4 py-2 text-sm font-semibold text-purple-100">
-              <Sparkles className="h-4 w-4" />
-              Verified LSU community access
-            </div>
-
             <h1 className="mt-6 max-w-xl text-4xl font-black tracking-tight text-white sm:text-5xl">
-              Log back into StudentNest with your LSU email.
+              Log in
             </h1>
             <p className="mt-5 max-w-xl text-lg leading-8 text-slate-300">
-              Student-only access keeps the roommate and housing search safer.
-              Sign in with your verified <span className="font-semibold text-yellow-300">@lsu.edu</span> account to unlock the app.
+              Use your <span className="font-semibold text-yellow-300">@lsu.edu</span>{" "}
+              email and password to get back into StudentNest.
             </p>
-
-            <div className="mt-10 grid gap-4 sm:grid-cols-3">
-              {trustPoints.map((point) => (
-                <div
-                  key={point}
-                  className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-200 backdrop-blur"
-                >
-                  <ShieldCheck className="mb-3 h-5 w-5 text-yellow-300" />
-                  {point}
-                </div>
-              ))}
-            </div>
           </div>
 
           <div className="flex items-center">
@@ -161,8 +134,7 @@ export default function Login() {
                     Welcome back
                   </h2>
                   <p className="mt-2 text-sm leading-6 text-slate-500">
-                    Your email must be LSU-issued and verified before you can
-                    access the site.
+                    Your LSU email needs to be verified before you can log in.
                   </p>
                 </div>
                 <div className="rounded-2xl bg-purple-100 p-3 text-purple-700">
@@ -231,6 +203,10 @@ export default function Login() {
                   ? "Resending verification email..."
                   : "Resend verification email"}
               </button>
+
+              <p className="mt-4 text-sm leading-6 text-slate-500">
+                Haven&apos;t verified yet? We&apos;ll send the email again.
+              </p>
 
               <p className="mt-6 text-sm leading-6 text-slate-500">
                 Need an account?{" "}
