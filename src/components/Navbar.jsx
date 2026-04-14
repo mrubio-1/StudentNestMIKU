@@ -1,7 +1,16 @@
-import { Link } from "react-router-dom";
-import { Home } from "lucide-react";
+import { Home, LogOut, ShieldCheck } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
 
 export default function Navbar() {
+  const navigate = useNavigate();
+  const { user, isVerifiedStudent, logout } = useAuth();
+
+  async function handleLogout() {
+    await logout();
+    navigate("/login");
+  }
+
   return (
     <nav className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-slate-200 shadow-sm">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -32,18 +41,37 @@ export default function Navbar() {
             </a>
           </div>
           <div className="flex gap-4 items-center">
-            <Link
-              to="/login"
-              className="hidden md:block font-medium text-slate-600 hover:text-purple-800 transition-colors"
-            >
-              Log In
-            </Link>
-            <Link
-              to="/signup"
-              className="bg-purple-700 hover:bg-purple-800 text-white px-5 py-2.5 rounded-lg font-medium shadow-sm transition-all hover:shadow-md active:scale-95 flex gap-2 items-center"
-            >
-              Sign Up
-            </Link>
+            {isVerifiedStudent ? (
+              <>
+                <div className="hidden lg:flex items-center gap-2 rounded-full bg-green-50 px-3 py-2 text-sm font-medium text-green-700">
+                  <ShieldCheck className="h-4 w-4" />
+                  {user?.email}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="bg-slate-900 hover:bg-slate-950 text-white px-5 py-2.5 rounded-lg font-medium shadow-sm transition-all hover:shadow-md active:scale-95 flex gap-2 items-center"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Log Out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="hidden md:block font-medium text-slate-600 hover:text-purple-800 transition-colors"
+                >
+                  Log In
+                </Link>
+                <Link
+                  to="/signup"
+                  className="bg-purple-700 hover:bg-purple-800 text-white px-5 py-2.5 rounded-lg font-medium shadow-sm transition-all hover:shadow-md active:scale-95 flex gap-2 items-center"
+                >
+                  Sign Up
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </div>
