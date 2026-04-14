@@ -1,43 +1,29 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Mail } from "lucide-react";
-import { signInWithEmailAndPassword, signOut } from "firebase/auth";
+import { signInWithEmailAndPassword } from "firebase/auth";
 import Navbar from "../components/Navbar";
 import { auth } from "../lib/firebase";
 import {
   getFriendlyAuthError,
   isLsuEmail,
   normalizeEmail,
-  sendStudentVerificationEmail,
 } from "../lib/auth";
-import { useAuth } from "../hooks/useAuth";
 
 export default function Login() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { refreshUser } = useAuth();
 
   const redirectTo = searchParams.get("redirect") || "/dashboard";
-  const cameFromVerification = searchParams.get("verified") === "1";
-  const verificationRequired = searchParams.get("verification") === "required";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [message, setMessage] = useState(
-    cameFromVerification
-      ? "Email verified. You can log in now."
-      : verificationRequired
-        ? "Check your LSU inbox, verify your email, then log in."
-        : "",
-  );
   const [submitting, setSubmitting] = useState(false);
-  const [resending, setResending] = useState(false);
 
   async function handleLogin(event) {
     event.preventDefault();
     setError("");
-    setMessage("");
 
     const normalizedEmail = normalizeEmail(email);
 
@@ -55,53 +41,11 @@ export default function Login() {
 
     try {
       await signInWithEmailAndPassword(auth, normalizedEmail, password);
-      const currentUser = await refreshUser();
-
-      if (!currentUser?.emailVerified) {
-        await signOut(auth);
-        await refreshUser();
-        setError("Check your LSU inbox and verify your email before logging in.");
-        return;
-      }
-
       navigate(redirectTo, { replace: true });
     } catch (firebaseError) {
       setError(getFriendlyAuthError(firebaseError));
     } finally {
       setSubmitting(false);
-    }
-  }
-
-  async function handleResendVerification() {
-    setError("");
-    setMessage("");
-
-    const normalizedEmail = normalizeEmail(email);
-
-    if (!isLsuEmail(normalizedEmail) || !password) {
-      setError(
-        "Enter the same @lsu.edu email and password you used to sign up so we can resend the verification email.",
-      );
-      return;
-    }
-
-    setResending(true);
-
-    try {
-      const credentials = await signInWithEmailAndPassword(
-        auth,
-        normalizedEmail,
-        password,
-      );
-      await sendStudentVerificationEmail(credentials.user);
-      await signOut(auth);
-      await refreshUser();
-
-      setMessage("Verification email sent. Check your LSU inbox.");
-    } catch (firebaseError) {
-      setError(getFriendlyAuthError(firebaseError));
-    } finally {
-      setResending(false);
     }
   }
 
@@ -134,19 +78,13 @@ export default function Login() {
                     Welcome back
                   </h2>
                   <p className="mt-2 text-sm leading-6 text-slate-500">
-                    Your LSU email needs to be verified before you can log in.
+                    Sign in with your @lsu.edu email.
                   </p>
                 </div>
                 <div className="rounded-2xl bg-purple-100 p-3 text-purple-700">
                   <Mail className="h-6 w-6" />
                 </div>
               </div>
-
-              {message ? (
-                <div className="mb-5 rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm leading-6 text-green-800">
-                  {message}
-                </div>
-              ) : null}
 
               {error ? (
                 <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700">
@@ -192,21 +130,6 @@ export default function Login() {
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </form>
-
-              <button
-                type="button"
-                onClick={handleResendVerification}
-                disabled={resending}
-                className="mt-4 w-full rounded-2xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-purple-300 hover:text-purple-700 disabled:cursor-not-allowed disabled:opacity-70"
-              >
-                {resending
-                  ? "Resending verification email..."
-                  : "Resend verification email"}
-              </button>
-
-              <p className="mt-4 text-sm leading-6 text-slate-500">
-                Haven&apos;t verified yet? We&apos;ll send the email again.
-              </p>
 
               <p className="mt-6 text-sm leading-6 text-slate-500">
                 Need an account?{" "}

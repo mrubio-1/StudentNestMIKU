@@ -3,13 +3,13 @@ import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyChWribqzqO5p5YGINXyO7E98TYyLeDK8E",
-  authDomain: "miku-61c96.firebaseapp.com",
-  projectId: "miku-61c96",
-  storageBucket: "miku-61c96.firebasestorage.app",
-  messagingSenderId: "448390667673",
-  appId: "1:448390667673:web:28813e5930befc54ecc708",
-  measurementId: "G-F45XT4N8Z7",
+  apiKey: "AIzaSyB-y0q9yzbKvA8qn9U4-PGPPglBi6hzJ6M",
+  authDomain: "studentnest-60c29.firebaseapp.com",
+  projectId: "studentnest-60c29",
+  storageBucket: "studentnest-60c29.firebasestorage.app",
+  messagingSenderId: "740651369273",
+  appId: "1:740651369273:web:e91a96940833b4a34adee8",
+  measurementId: "G-SSNS0W2FKK",
 };
 
 const app = initializeApp(firebaseConfig);

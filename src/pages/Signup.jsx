@@ -1,29 +1,26 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, MailCheck } from "lucide-react";
-import { createUserWithEmailAndPassword, signOut } from "firebase/auth";
+import { createUserWithEmailAndPassword } from "firebase/auth";
 import Navbar from "../components/Navbar";
 import { auth } from "../lib/firebase";
 import {
   getFriendlyAuthError,
   isLsuEmail,
   normalizeEmail,
-  sendStudentVerificationEmail,
 } from "../lib/auth";
 
 export default function Signup() {
+  const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-  const [pendingEmail, setPendingEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSignup(event) {
     event.preventDefault();
     setError("");
-    setMessage("");
 
     const normalizedEmail = normalizeEmail(email);
 
@@ -45,20 +42,8 @@ export default function Signup() {
     setSubmitting(true);
 
     try {
-      const credentials = await createUserWithEmailAndPassword(
-        auth,
-        normalizedEmail,
-        password,
-      );
-      await sendStudentVerificationEmail(credentials.user);
-      await signOut(auth);
-
-      setPendingEmail(normalizedEmail);
-      setMessage(
-        "Check your LSU inbox and verify your email. After that, come back here and log in.",
-      );
-      setPassword("");
-      setConfirmPassword("");
+      await createUserWithEmailAndPassword(auth, normalizedEmail, password);
+      navigate("/dashboard", { replace: true });
     } catch (firebaseError) {
       setError(getFriendlyAuthError(firebaseError));
     } finally {
@@ -84,25 +69,13 @@ export default function Signup() {
                   Create your account
                 </h1>
                 <p className="mt-2 text-sm leading-6 text-slate-500">
-                  Use your LSU email. We&apos;ll email you a verification link
-                  before you can log in.
+                  Use your LSU email to get started.
                 </p>
               </div>
               <div className="rounded-2xl bg-yellow-100 p-3 text-yellow-700">
                 <MailCheck className="h-6 w-6" />
               </div>
             </div>
-
-            {message ? (
-              <div className="mb-5 rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm leading-6 text-green-800">
-                {message}
-                {pendingEmail ? (
-                  <div className="mt-2 font-semibold text-green-900">
-                    Sent to: {pendingEmail}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
 
             {error ? (
               <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700">
@@ -162,10 +135,6 @@ export default function Signup() {
                 <ArrowRight className="h-4 w-4" />
               </button>
             </form>
-
-            <p className="mt-4 text-sm leading-6 text-slate-500">
-              After you sign up, check your LSU inbox before trying to log in.
-            </p>
 
             <p className="mt-6 text-sm leading-6 text-slate-500">
               Already registered?{" "}
