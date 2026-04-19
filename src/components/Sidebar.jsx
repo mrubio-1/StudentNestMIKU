@@ -3,7 +3,7 @@ import { Search, PenSquare, Mail, UserCircle } from "lucide-react";
 
 const navItems = [
   { icon: Search, to: "/map", label: "Search" },
-  { icon: PenSquare, to: "/dashboard", label: "Post" },
+  { icon: PenSquare, to: "/listings/new", label: "Post" },
   { icon: Mail, to: "/messages", label: "Messages" },
   { icon: UserCircle, to: "/profile/me", label: "Profile" },
 ];

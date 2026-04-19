@@ -1,5 +1,11 @@
 import { Link } from "react-router-dom";
-import { Bell, Map, MessageSquareText, ShieldCheck } from "lucide-react";
+import {
+  Bell,
+  Map,
+  MessageSquareText,
+  PenSquare,
+  ShieldCheck,
+} from "lucide-react";
 import Navbar from "../components/Navbar";
 import { useAuth } from "../hooks/useAuth";
 
@@ -9,6 +15,12 @@ const quickLinks = [
     description: "See listings and roommates around campus.",
     to: "/map",
     icon: Map,
+  },
+  {
+    title: "Create a listing",
+    description: "Post roommate needs and apartment details.",
+    to: "/listings/new",
+    icon: PenSquare,
   },
   {
     title: "Open messages",
@@ -58,7 +70,7 @@ export default function Dashboard() {
           </div>
         </section>
 
-        <section className="mt-10 grid gap-6 md:grid-cols-2">
+        <section className="mt-10 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
           {quickLinks.map((item) => (
             <Link
               key={item.title}

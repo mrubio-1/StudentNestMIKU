@@ -7,6 +7,7 @@ import MapPage from "./pages/MapPage";
 import Messages from "./pages/Messages";
 import Profile from "./pages/Profile";
 import ListingDetail from "./pages/ListingDetail";
+import CreateListing from "./pages/CreateListing";
 import { AuthProvider } from "./context/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import PublicOnlyRoute from "./components/PublicOnlyRoute";
@@ -29,6 +30,7 @@ export default function App() {
             <Route path="/messages" element={<Messages />} />
             <Route path="/profile/:id" element={<Profile />} />
             <Route path="/listing/:id" element={<ListingDetail />} />
+            <Route path="/listings/new" element={<CreateListing />} />
           </Route>
         </Routes>
       </BrowserRouter>
