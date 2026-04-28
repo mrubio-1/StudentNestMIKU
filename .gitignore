@@ -5,6 +5,10 @@ node_modules
 dist
 dist-ssr
 
+# Local backend database files
+data/
+backend/data/
+
 # Logs
 logs
 *.log
