@@ -1,4 +1,4 @@
-import { Home, LogOut, ShieldCheck } from "lucide-react";
+import { Home, LogOut } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 
@@ -43,9 +43,8 @@ export default function Navbar() {
           <div className="flex gap-4 items-center">
             {isVerifiedStudent ? (
               <>
-                <div className="hidden lg:flex items-center gap-2 rounded-full bg-green-50 px-3 py-2 text-sm font-medium text-green-700">
-                  <ShieldCheck className="h-4 w-4" />
-                  {user?.email}
+                <div className="hidden lg:flex items-center rounded-full bg-slate-100 px-3 py-2 text-sm font-medium text-slate-700">
+                  {user?.displayName || user?.email}
                 </div>
                 <button
                   type="button"

@@ -13,6 +13,7 @@ import {
   PawPrint,
   Pencil,
   Save,
+  ShieldCheck,
   User,
 } from "lucide-react";
 import Navbar from "../components/Navbar";
@@ -132,12 +133,13 @@ export default function Profile() {
   }
 
   const currentProfile = editing ? draft : profile;
+  const lifestyle = currentProfile?.lifestyle || {};
   const initials = currentProfile?.displayName
     ?.split(" ")
     .map((part) => part[0])
     .join("")
     .toUpperCase()
-    .slice(0, 2);
+    .slice(0, 2) || "SN";
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -167,7 +169,7 @@ export default function Profile() {
                       {editing ? (
                         <input
                           type="text"
-                          value={draft.displayName}
+                          value={draft.displayName || ""}
                           onChange={(event) =>
                             updateField("displayName", event.target.value)
                           }
@@ -181,6 +183,12 @@ export default function Profile() {
                       <p className="mt-1 text-sm text-slate-300">
                         {currentProfile.email}
                       </p>
+                      {isOwnProfile ? (
+                        <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-green-500/15 px-3 py-1.5 text-xs font-semibold text-green-200">
+                          <ShieldCheck className="h-3.5 w-3.5" />
+                          LSU email verified
+                        </div>
+                      ) : null}
                     </div>
                   </div>
 
@@ -243,7 +251,7 @@ export default function Profile() {
                   />
                 ) : (
                   <p className="text-sm leading-relaxed text-slate-600">
-                    {currentProfile.bio}
+                    {currentProfile.bio || "No bio added yet."}
                   </p>
                 )}
 
@@ -258,7 +266,7 @@ export default function Profile() {
                       <div className="flex gap-2">
                         <input
                           type="text"
-                          value={draft.major}
+                          value={draft.major || ""}
                           onChange={(event) =>
                             updateField("major", event.target.value)
                           }
@@ -267,7 +275,7 @@ export default function Profile() {
                         />
                         <input
                           type="text"
-                          value={draft.year}
+                          value={draft.year || ""}
                           onChange={(event) =>
                             updateField("year", event.target.value)
                           }
@@ -277,7 +285,8 @@ export default function Profile() {
                       </div>
                     ) : (
                       <span className="text-slate-600">
-                        {currentProfile.major} &middot; {currentProfile.year}
+                        {currentProfile.major || "Major not added"} &middot;{" "}
+                        {currentProfile.year || "Year not added"}
                       </span>
                     )}
                   </div>
@@ -286,7 +295,7 @@ export default function Profile() {
                     {editing ? (
                       <input
                         type="text"
-                        value={draft.budget}
+                        value={draft.budget || ""}
                         onChange={(event) =>
                           updateField("budget", event.target.value)
                         }
@@ -294,7 +303,7 @@ export default function Profile() {
                       />
                     ) : (
                       <span className="text-slate-600">
-                        Budget: {currentProfile.budget}
+                        Budget: {currentProfile.budget || "Not added"}
                       </span>
                     )}
                   </div>
@@ -303,7 +312,7 @@ export default function Profile() {
                     {editing ? (
                       <input
                         type="text"
-                        value={draft.moveIn}
+                        value={draft.moveIn || ""}
                         onChange={(event) =>
                           updateField("moveIn", event.target.value)
                         }
@@ -311,7 +320,7 @@ export default function Profile() {
                       />
                     ) : (
                       <span className="text-slate-600">
-                        Move-in: {currentProfile.moveIn}
+                        Move-in: {currentProfile.moveIn || "Not added"}
                       </span>
                     )}
                   </div>
@@ -320,7 +329,7 @@ export default function Profile() {
                     {editing ? (
                       <input
                         type="text"
-                        value={draft.location}
+                        value={draft.location || ""}
                         onChange={(event) =>
                           updateField("location", event.target.value)
                         }
@@ -328,7 +337,7 @@ export default function Profile() {
                       />
                     ) : (
                       <span className="text-slate-600">
-                        {currentProfile.location}
+                        {currentProfile.location || "Preferred area not added"}
                       </span>
                     )}
                   </div>
@@ -353,7 +362,7 @@ export default function Profile() {
                     <TagSelect
                       disabled={!editing}
                       options={sleepOptions}
-                      value={currentProfile.lifestyle.sleepSchedule}
+                      value={lifestyle.sleepSchedule}
                       onChange={(value) =>
                         updateLifestyle("sleepSchedule", value)
                       }
@@ -367,7 +376,7 @@ export default function Profile() {
                     <TagSelect
                       disabled={!editing}
                       options={noiseOptions}
-                      value={currentProfile.lifestyle.noiseLevel}
+                      value={lifestyle.noiseLevel}
                       onChange={(value) => updateLifestyle("noiseLevel", value)}
                     />
                   </div>
@@ -379,7 +388,7 @@ export default function Profile() {
                     <TagSelect
                       disabled={!editing}
                       options={petOptions}
-                      value={currentProfile.lifestyle.pets}
+                      value={lifestyle.pets}
                       onChange={(value) => updateLifestyle("pets", value)}
                     />
                   </div>
@@ -391,7 +400,7 @@ export default function Profile() {
                     <TagSelect
                       disabled={!editing}
                       options={smokingOptions}
-                      value={currentProfile.lifestyle.smoking}
+                      value={lifestyle.smoking}
                       onChange={(value) => updateLifestyle("smoking", value)}
                     />
                   </div>
@@ -403,7 +412,7 @@ export default function Profile() {
                     <TagSelect
                       disabled={!editing}
                       options={guestOptions}
-                      value={currentProfile.lifestyle.guests}
+                      value={lifestyle.guests}
                       onChange={(value) => updateLifestyle("guests", value)}
                     />
                   </div>
@@ -415,7 +424,7 @@ export default function Profile() {
                     <TagSelect
                       disabled={!editing}
                       options={cleanlinessOptions}
-                      value={currentProfile.lifestyle.cleanliness}
+                      value={lifestyle.cleanliness}
                       onChange={(value) =>
                         updateLifestyle("cleanliness", value)
                       }

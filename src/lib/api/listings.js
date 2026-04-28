@@ -1,9 +1,10 @@
 import mockListings from "../../data/mockListings";
 import { request } from "./client";
 import { USE_MOCK_API } from "./config";
+import { readStoredValue, writeStoredValue } from "./storage";
 
 const DEFAULT_DESCRIPTION =
-  "Student-created listing near LSU with space for a verified roommate.";
+  "Student-created listing near LSU with space for a roommate.";
 const DEFAULT_IMAGE =
   "https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=1200&q=80";
 
@@ -25,7 +26,18 @@ export const DEFAULT_LISTING_FILTERS = {
   minSpotsLeft: "",
 };
 
-const listingStore = mockListings.map((listing) => normalizeListing(listing));
+const LISTING_STORAGE_KEY = "listings";
+
+function loadListingsStore() {
+  return readStoredValue(
+    LISTING_STORAGE_KEY,
+    mockListings.map((listing) => normalizeListing(listing)),
+  );
+}
+
+function saveListingsStore(listings) {
+  writeStoredValue(LISTING_STORAGE_KEY, listings);
+}
 
 function formatMoveInLabel(value) {
   if (!value) {
@@ -55,7 +67,7 @@ function normalizeRoommates(roommates = []) {
         .toUpperCase() ||
       "SN",
     color: roommate.color || "purple",
-    displayName: roommate.displayName || "Verified LSU Student",
+    displayName: roommate.displayName || "LSU Student",
   }));
 }
 
@@ -89,8 +101,8 @@ function normalizeListing(record) {
     description: record.description || DEFAULT_DESCRIPTION,
     amenities: record.amenities || LISTING_AMENITY_OPTIONS.slice(0, 4),
     owner: record.owner || {
-      id: record.ownerId || "studentnest-demo-owner",
-      displayName: record.ownerName || "Verified LSU Student",
+      id: record.ownerId || "studentnest-owner",
+      displayName: record.ownerName || "LSU Student",
     },
   };
 }
@@ -172,7 +184,7 @@ export async function getListings(filters = {}) {
   };
 
   if (USE_MOCK_API) {
-    return filterListings(listingStore, mergedFilters);
+    return filterListings(loadListingsStore(), mergedFilters);
   }
 
   const payload = await request(`/listings${toQueryString(mergedFilters)}`);
@@ -182,6 +194,7 @@ export async function getListings(filters = {}) {
 
 export async function getListingById(id) {
   if (USE_MOCK_API) {
+    const listingStore = loadListingsStore();
     const listing = listingStore.find((item) => item.id === String(id));
     return listing || null;
   }
@@ -194,6 +207,7 @@ export async function createListing(input) {
   const payload = serializeListingPayload(input);
 
   if (USE_MOCK_API) {
+    const listingStore = loadListingsStore();
     const nextId = String(
       Math.max(...listingStore.map((listing) => Number(listing.id)), 0) + 1,
     );
@@ -217,6 +231,7 @@ export async function createListing(input) {
     });
 
     listingStore.unshift(createdListing);
+    saveListingsStore(listingStore);
     return createdListing;
   }
 

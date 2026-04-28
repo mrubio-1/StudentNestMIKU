@@ -1,11 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   ChevronLeft,
   CircleDot,
+  Download,
+  FileText,
+  Image,
   MessageSquareText,
+  Paperclip,
   Search,
   Send,
+  X,
 } from "lucide-react";
 import Navbar from "../components/Navbar";
 import {
@@ -13,8 +18,25 @@ import {
   sendConversationMessage,
 } from "../lib/api/messages";
 
+const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024;
+const ACCEPTED_FILE_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif"];
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Unable to read this file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function getAttachmentIcon(type) {
+  return type?.startsWith("image/") ? Image : FileText;
+}
+
 export default function Messages() {
   const [searchParams] = useSearchParams();
+  const fileInputRef = useRef(null);
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -23,6 +45,7 @@ export default function Messages() {
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileShowChat, setMobileShowChat] = useState(false);
   const [sending, setSending] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState([]);
 
   useEffect(() => {
     let active = true;
@@ -106,7 +129,7 @@ export default function Messages() {
   async function handleSend(event) {
     event.preventDefault();
 
-    if (!activeConversation || !newMessage.trim()) {
+    if (!activeConversation || (!newMessage.trim() && pendingAttachments.length === 0)) {
       return;
     }
 
@@ -115,7 +138,10 @@ export default function Messages() {
     try {
       const updatedConversation = await sendConversationMessage(
         activeConversation.id,
-        newMessage.trim(),
+        {
+          body: newMessage.trim(),
+          attachments: pendingAttachments,
+        },
       );
 
       setConversations((currentConversations) =>
@@ -126,6 +152,7 @@ export default function Messages() {
         ),
       );
       setNewMessage("");
+      setPendingAttachments([]);
     } catch (sendError) {
       setError(sendError.message || "Unable to send the message right now.");
     } finally {
@@ -136,6 +163,49 @@ export default function Messages() {
   function handleSelectConversation(conversationId) {
     setActiveConversationId(conversationId);
     setMobileShowChat(true);
+  }
+
+  async function handleFileSelect(event) {
+    const selectedFiles = Array.from(event.target.files || []);
+    event.target.value = "";
+
+    if (selectedFiles.length === 0) {
+      return;
+    }
+
+    setError("");
+
+    try {
+      const nextAttachments = await Promise.all(
+        selectedFiles.map(async (file) => {
+          if (!ACCEPTED_FILE_TYPES.includes(file.type)) {
+            throw new Error("Upload PDFs or image files only.");
+          }
+
+          if (file.size > MAX_ATTACHMENT_BYTES) {
+            throw new Error("Keep each upload under 2 MB for now.");
+          }
+
+          return {
+            id: `${Date.now()}-${file.name}`,
+            name: file.name,
+            type: file.type,
+            size: file.size,
+            url: await readFileAsDataUrl(file),
+          };
+        }),
+      );
+
+      setPendingAttachments((current) => [...current, ...nextAttachments].slice(0, 4));
+    } catch (uploadError) {
+      setError(uploadError.message || "Unable to attach that file.");
+    }
+  }
+
+  function removePendingAttachment(attachmentId) {
+    setPendingAttachments((current) =>
+      current.filter((attachment) => attachment.id !== attachmentId),
+    );
   }
 
   return (
@@ -269,7 +339,44 @@ export default function Messages() {
                             : "bg-white text-slate-900 border border-slate-200 rounded-bl-md"
                         }`}
                       >
-                        <p>{message.text}</p>
+                        {message.text ? <p>{message.text}</p> : null}
+                        {message.attachments?.length > 0 ? (
+                          <div className="mt-3 space-y-2">
+                            {message.attachments.map((attachment) => {
+                              const AttachmentIcon = getAttachmentIcon(attachment.type);
+                              const isImage = attachment.type?.startsWith("image/");
+
+                              return (
+                                <a
+                                  key={attachment.id}
+                                  href={attachment.url}
+                                  download={attachment.name}
+                                  className={`block rounded-xl ${
+                                    message.from === "me"
+                                      ? "bg-white/15 text-white"
+                                      : "bg-slate-50 text-slate-700"
+                                  }`}
+                                >
+                                  {isImage ? (
+                                    <img
+                                      src={attachment.url}
+                                      alt={attachment.name}
+                                      className="max-h-48 w-full rounded-xl object-cover"
+                                    />
+                                  ) : (
+                                    <span className="flex items-center gap-2 px-3 py-2 text-xs font-semibold">
+                                      <AttachmentIcon className="h-4 w-4" />
+                                      <span className="min-w-0 flex-1 truncate">
+                                        {attachment.name}
+                                      </span>
+                                      <Download className="h-4 w-4" />
+                                    </span>
+                                  )}
+                                </a>
+                              );
+                            })}
+                          </div>
+                        ) : null}
                         <p
                           className={`mt-1.5 text-[10px] ${
                             message.from === "me"
@@ -291,25 +398,72 @@ export default function Messages() {
                     {error}
                   </p>
                 ) : null}
-                <form
-                  onSubmit={handleSend}
-                  className="mx-auto flex max-w-3xl items-center gap-3"
-                >
-                  <input
-                    type="text"
-                    value={newMessage}
-                    onChange={(event) => setNewMessage(event.target.value)}
-                    placeholder="Type a message..."
-                    className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-purple-400 focus:bg-white focus:ring-4 focus:ring-purple-100"
-                  />
-                  <button
-                    type="submit"
-                    disabled={sending || !newMessage.trim()}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-purple-600 text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Send className="h-4 w-4" />
-                  </button>
-                </form>
+	                <form
+	                  onSubmit={handleSend}
+	                  className="mx-auto max-w-3xl"
+	                >
+                    {pendingAttachments.length > 0 ? (
+                      <div className="mb-3 flex flex-wrap gap-2">
+                        {pendingAttachments.map((attachment) => {
+                          const AttachmentIcon = getAttachmentIcon(attachment.type);
+
+                          return (
+                            <span
+                              key={attachment.id}
+                              className="inline-flex max-w-full items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600"
+                            >
+                              <AttachmentIcon className="h-4 w-4 shrink-0 text-purple-600" />
+                              <span className="max-w-48 truncate">{attachment.name}</span>
+                              <button
+                                type="button"
+                                onClick={() => removePendingAttachment(attachment.id)}
+                                className="rounded-full p-0.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                                aria-label={`Remove ${attachment.name}`}
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+
+                    <div className="flex items-center gap-3">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        multiple
+                        accept="application/pdf,image/*"
+                        onChange={handleFileSelect}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-600 transition hover:border-purple-300 hover:text-purple-700"
+                        aria-label="Attach files"
+                      >
+                        <Paperclip className="h-4 w-4" />
+                      </button>
+                      <input
+                        type="text"
+                        value={newMessage}
+                        onChange={(event) => setNewMessage(event.target.value)}
+                        placeholder="Type a message..."
+                        className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-purple-400 focus:bg-white focus:ring-4 focus:ring-purple-100"
+                      />
+                      <button
+                        type="submit"
+                        disabled={
+                          sending ||
+                          (!newMessage.trim() && pendingAttachments.length === 0)
+                        }
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-purple-600 text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Send className="h-4 w-4" />
+                      </button>
+                    </div>
+	                </form>
               </div>
             </>
           ) : (

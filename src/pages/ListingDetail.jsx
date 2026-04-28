@@ -256,11 +256,6 @@ export default function ListingDetail() {
           <div className="space-y-6">
             <div className="sticky top-20 space-y-6">
               <section className="rounded-[1.75rem] border border-slate-200 bg-white p-6 shadow-sm">
-                <div className="mb-5 flex items-center gap-2 text-sm font-semibold text-green-700">
-                  <ShieldCheck className="h-4 w-4" />
-                  Verified LSU Listing
-                </div>
-
                 <div className="mb-5 flex items-baseline gap-1">
                   <span className="text-3xl font-black text-slate-900">
                     ${listing.price}
@@ -363,9 +358,7 @@ export default function ListingDetail() {
                           <p className="text-sm font-semibold text-slate-900">
                             {roommate.displayName}
                           </p>
-                          <p className="text-xs text-slate-500">
-                            Verified LSU student
-                          </p>
+                          <p className="text-xs text-slate-500">Roommate</p>
                         </div>
                       </div>
                     ))}

@@ -1,21 +1,28 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ArrowRight, MailCheck } from "lucide-react";
-import { createUserWithEmailAndPassword } from "firebase/auth";
+import {
+  createUserWithEmailAndPassword,
+  signOut,
+  updateProfile,
+} from "firebase/auth";
 import Navbar from "../components/Navbar";
 import { auth } from "../lib/firebase";
 import {
   getFriendlyAuthError,
   isLsuEmail,
   normalizeEmail,
+  sendStudentVerificationEmail,
 } from "../lib/auth";
+import { createInitialProfile } from "../lib/api/profile";
 
 export default function Signup() {
-  const navigate = useNavigate();
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
+  const [verificationSentTo, setVerificationSentTo] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSignup(event) {
@@ -23,6 +30,12 @@ export default function Signup() {
     setError("");
 
     const normalizedEmail = normalizeEmail(email);
+    const trimmedName = fullName.trim();
+
+    if (trimmedName.length < 2) {
+      setError("Enter your first and last name.");
+      return;
+    }
 
     if (!isLsuEmail(normalizedEmail)) {
       setError("Only @lsu.edu email addresses can create accounts.");
@@ -42,8 +55,22 @@ export default function Signup() {
     setSubmitting(true);
 
     try {
-      await createUserWithEmailAndPassword(auth, normalizedEmail, password);
-      navigate("/dashboard", { replace: true });
+      const credential = await createUserWithEmailAndPassword(
+        auth,
+        normalizedEmail,
+        password,
+      );
+
+      await updateProfile(credential.user, {
+        displayName: trimmedName,
+      });
+      await createInitialProfile(credential.user, trimmedName);
+      await sendStudentVerificationEmail(credential.user);
+      await signOut(auth);
+
+      setVerificationSentTo(normalizedEmail);
+      setPassword("");
+      setConfirmPassword("");
     } catch (firebaseError) {
       setError(getFriendlyAuthError(firebaseError));
     } finally {
@@ -77,6 +104,14 @@ export default function Signup() {
               </div>
             </div>
 
+            {verificationSentTo ? (
+              <div className="mb-5 rounded-2xl border border-green-200 bg-green-50 px-4 py-4 text-sm leading-6 text-green-800">
+                We sent a one-time verification link to{" "}
+                <span className="font-semibold">{verificationSentTo}</span>.
+                Open that link, then log in to finish setting up your profile.
+              </div>
+            ) : null}
+
             {error ? (
               <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700">
                 {error}
@@ -84,6 +119,20 @@ export default function Signup() {
             ) : null}
 
             <form className="space-y-5" onSubmit={handleSignup}>
+              <label className="block">
+                <span className="mb-2 block text-sm font-semibold text-slate-700">
+                  Full Name
+                </span>
+                <input
+                  type="text"
+                  autoComplete="name"
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                  placeholder="Maya Johnson"
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-900 outline-none transition focus:border-purple-400 focus:bg-white focus:ring-4 focus:ring-purple-100"
+                />
+              </label>
+
               <label className="block">
                 <span className="mb-2 block text-sm font-semibold text-slate-700">
                   LSU Email
