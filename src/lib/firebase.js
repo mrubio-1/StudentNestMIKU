@@ -10,7 +10,11 @@ const firebaseConfig = {
   storageBucket: "miku-61c96.firebasestorage.app",
   messagingSenderId: "448390667673",
   appId: "1:448390667673:web:28813e5930befc54ecc708",
+<<<<<<< HEAD
   measurementId: "G-F45XT4N8Z7"
+=======
+  measurementId: "G-F45XT4N8Z7",
+>>>>>>> aebe5eeb2cf89aea229104dba386c2fad038e229
 };
 
 // 🔹 Initialize Firebase
