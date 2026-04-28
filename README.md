@@ -34,6 +34,16 @@ The local database persists in `backend/data/`.
 To inspect or delete local data, open `http://localhost:8080/h2-console` while the backend is running.
 Use JDBC URL `jdbc:h2:file:./data/studentnest`, username `sa`, and a blank password.
 
+## Live Demo Deployment
+
+This repo includes a Render Blueprint that deploys the React site, Spring Boot API, and a shared PostgreSQL database together:
+
+[Deploy StudentNest on Render](https://render.com/deploy?repo=https://github.com/mrubio-1/CSC-3380---MIKU)
+
+After deploying, add the Render frontend domain to Firebase Auth authorized domains:
+
+Firebase Console -> Authentication -> Settings -> Authorized domains -> Add domain.
+
 ## Manually Verify A Firebase User
 
 If LSU blocks a Firebase verification email during testing, you can mark the Firebase Auth user as verified with a service account key:
