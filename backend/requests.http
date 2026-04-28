@@ -1,0 +1,19 @@
+### Create listing
+POST http://localhost:8080/api/listings
+Content-Type: application/json
+
+{
+  "title": "The Hub at Baton Rouge",
+  "price": 950,
+  "moveInDate": "2026-08-10",
+  "totalBedrooms": 2,
+  "totalBathrooms": 2,
+  "spotsAvailable": 1,
+  "unitType": "2x2",
+  "description": "Modern student housing near LSU.",
+  "location": "Baton Rouge",
+  "distanceToCampus": "Walking distance"
+}
+
+### Get listings
+GET http://localhost:8080/api/listings
