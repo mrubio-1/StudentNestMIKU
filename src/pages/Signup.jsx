@@ -2,8 +2,9 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, MailCheck } from "lucide-react";
 import { createUserWithEmailAndPassword } from "firebase/auth";
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import Navbar from "../components/Navbar";
-import { auth } from "../lib/firebase";
+import { auth, db } from "../lib/firebase";
 import {
   getFriendlyAuthError,
   isLsuEmail,
@@ -12,9 +13,12 @@ import {
 
 export default function Signup() {
   const navigate = useNavigate();
+
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -22,7 +26,18 @@ export default function Signup() {
     event.preventDefault();
     setError("");
 
+    const trimmedUsername = username.trim().toLowerCase();
     const normalizedEmail = normalizeEmail(email);
+
+    if (!trimmedUsername) {
+      setError("Choose a username to create your account.");
+      return;
+    }
+
+    if (trimmedUsername.length < 3) {
+      setError("Choose a username with at least 3 characters.");
+      return;
+    }
 
     if (!isLsuEmail(normalizedEmail)) {
       setError("Only @lsu.edu email addresses can create accounts.");
@@ -42,8 +57,37 @@ export default function Signup() {
     setSubmitting(true);
 
     try {
-      await createUserWithEmailAndPassword(auth, normalizedEmail, password);
-      navigate("/dashboard", { replace: true });
+      const usernameRef = doc(db, "usernames", trimmedUsername);
+      const usernameSnap = await getDoc(usernameRef);
+
+      if (usernameSnap.exists()) {
+        setError("That username is already taken.");
+        setSubmitting(false);
+        return;
+      }
+
+      const credential = await createUserWithEmailAndPassword(
+        auth,
+        normalizedEmail,
+        password
+      );
+
+      const firebaseUser = credential.user;
+
+      await setDoc(doc(db, "users", firebaseUser.uid), {
+        uid: firebaseUser.uid,
+        username: trimmedUsername,
+        email: normalizedEmail,
+        createdAt: serverTimestamp(),
+      });
+
+      await setDoc(doc(db, "usernames", trimmedUsername), {
+        uid: firebaseUser.uid,
+        email: normalizedEmail,
+        createdAt: serverTimestamp(),
+      });
+
+      navigate("/messages", { replace: true });
     } catch (firebaseError) {
       setError(getFriendlyAuthError(firebaseError));
     } finally {
@@ -69,7 +113,7 @@ export default function Signup() {
                   Create your account
                 </h1>
                 <p className="mt-2 text-sm leading-6 text-slate-500">
-                  Use your LSU email to get started.
+                  Use your LSU email and choose a username to get started.
                 </p>
               </div>
               <div className="rounded-2xl bg-yellow-100 p-3 text-yellow-700">
@@ -84,6 +128,20 @@ export default function Signup() {
             ) : null}
 
             <form className="space-y-5" onSubmit={handleSignup}>
+              <label className="block">
+                <span className="mb-2 block text-sm font-semibold text-slate-700">
+                  Username
+                </span>
+                <input
+                  type="text"
+                  autoComplete="username"
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  placeholder="Choose a username"
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-900 outline-none transition focus:border-purple-400 focus:bg-white focus:ring-4 focus:ring-purple-100"
+                />
+              </label>
+
               <label className="block">
                 <span className="mb-2 block text-sm font-semibold text-slate-700">
                   LSU Email

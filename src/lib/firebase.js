@@ -1,30 +1,23 @@
-import { getAnalytics, isSupported } from "firebase/analytics";
 import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
+import { getFirestore } from "firebase/firestore";
 
+// 🔹 Replace these values with YOUR Firebase project config
 const firebaseConfig = {
-  apiKey: "AIzaSyB-y0q9yzbKvA8qn9U4-PGPPglBi6hzJ6M",
-  authDomain: "studentnest-60c29.firebaseapp.com",
-  projectId: "studentnest-60c29",
-  storageBucket: "studentnest-60c29.firebasestorage.app",
-  messagingSenderId: "740651369273",
-  appId: "1:740651369273:web:e91a96940833b4a34adee8",
-  measurementId: "G-SSNS0W2FKK",
+  apiKey: "AIzaSyChWribqzqO5p5YGINXyO7E98TYyLeDK8E",
+  authDomain: "miku-61c96.firebaseapp.com",
+  projectId: "miku-61c96",
+  storageBucket: "miku-61c96.firebasestorage.app",
+  messagingSenderId: "448390667673",
+  appId: "1:448390667673:web:28813e5930befc54ecc708",
+  measurementId: "G-F45XT4N8Z7"
 };
 
+// 🔹 Initialize Firebase
 const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
 
-if (typeof window !== "undefined") {
-  void isSupported()
-    .then((supported) => {
-      if (supported) {
-        getAnalytics(app);
-      }
-    })
-    .catch(() => {
-      // Analytics is optional for local development and unsupported browsers.
-    });
-}
+// 🔹 Export Auth (for login/signup)
+export const auth = getAuth(app);
 
-export { app, auth };
+// 🔹 Export Firestore (for users + messages)
+export const db = getFirestore(app);
