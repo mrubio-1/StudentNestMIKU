@@ -1,5 +1,8 @@
 import { ArrowRight } from "lucide-react";
 
+const PLACEHOLDER_IMAGE =
+  "https://images.unsplash.com/photo-1494526585095-c41746248156?w=400&q=80";
+
 export default function ListingCarousel({ listings, budget, onSelect }) {
   const filtered = listings.filter((l) => l.price <= budget);
 
@@ -28,9 +31,12 @@ export default function ListingCarousel({ listings, budget, onSelect }) {
             className="snap-start shrink-0 w-48 bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-all hover:-translate-y-1 overflow-hidden text-left group cursor-pointer"
           >
             <img
-              src={listing.image}
+              src={listing.image && listing.image.trim() !== "" ? listing.image : PLACEHOLDER_IMAGE}
               alt={listing.name}
               className="w-full h-28 object-cover group-hover:scale-105 transition-transform"
+              onError={(event) => {
+                event.currentTarget.src = PLACEHOLDER_IMAGE;
+              }}
             />
             <div className="p-3">
               <h4 className="text-sm font-bold text-slate-900 truncate">
