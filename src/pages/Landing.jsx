@@ -13,8 +13,6 @@ import Navbar from "../components/Navbar";
 
 const mapImage =
   "https://images.unsplash.com/photo-1590393820812-8a2ed3ece96f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1080";
-const apartmentImage =
-  "https://images.unsplash.com/photo-1552189864-e05b02af1697?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1080";
 
 const features = [
   {
@@ -133,40 +131,6 @@ export default function Landing() {
                   <div className="bg-yellow-500 text-white p-2 rounded-full shadow-lg">
                     <MapPin className="w-5 h-5" />
                   </div>
-                </div>
-              </div>
-
-              {/* Overlapping Mockup Card */}
-              <div className="absolute -bottom-10 -left-10 sm:-bottom-12 sm:-left-12 bg-white rounded-2xl p-4 shadow-2xl border border-slate-100 max-w-[280px] animate-fade-in-up"
-                   style={{ animationDelay: "0.5s" }}>
-                <img
-                  src={apartmentImage}
-                  alt="Modern Apartment"
-                  className="w-full h-32 object-cover rounded-xl mb-3"
-                />
-                <div className="flex justify-between items-start mb-2">
-                  <div>
-                    <h3 className="font-bold text-slate-900">
-                      Tigerland Apartments
-                    </h3>
-                    <p className="text-sm text-slate-500">
-                      2 beds available &middot; Aug 1st
-                    </p>
-                  </div>
-                  <span className="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded-md">
-                    $750/mo
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 mt-3 text-sm text-slate-600">
-                  <div className="flex -space-x-2">
-                    <div className="w-6 h-6 rounded-full bg-purple-200 border-2 border-white flex items-center justify-center text-[10px] font-bold text-purple-700">
-                      JD
-                    </div>
-                    <div className="w-6 h-6 rounded-full bg-blue-200 border-2 border-white flex items-center justify-center text-[10px] font-bold text-blue-700">
-                      AR
-                    </div>
-                  </div>
-                  <span>Looking for 2 more</span>
                 </div>
               </div>
             </div>

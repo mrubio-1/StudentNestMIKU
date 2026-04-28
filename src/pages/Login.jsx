@@ -14,7 +14,7 @@ export default function Login() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const redirectTo = searchParams.get("redirect") || "/dashboard";
+  const redirectTo = searchParams.get("redirect") || "/messages";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

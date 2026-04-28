@@ -1,6 +1,6 @@
-import { getAnalytics, isSupported } from "firebase/analytics";
 import { initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
+import { getFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: "AIzaSyChWribqzqO5p5YGINXyO7E98TYyLeDK8E",
@@ -12,19 +12,11 @@ const firebaseConfig = {
   measurementId: "G-F45XT4N8Z7",
 };
 
+// 🔹 Initialize Firebase
 const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
 
-if (typeof window !== "undefined") {
-  void isSupported()
-    .then((supported) => {
-      if (supported) {
-        getAnalytics(app);
-      }
-    })
-    .catch(() => {
-      // Analytics is optional for local development and unsupported browsers.
-    });
-}
+// 🔹 Export Auth (for login/signup)
+export const auth = getAuth(app);
 
-export { app, auth };
+// 🔹 Export Firestore (for users + messages)
+export const db = getFirestore(app);
