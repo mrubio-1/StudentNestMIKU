@@ -17,17 +17,26 @@ export default function ProtectedRoute() {
     void signOut(auth);
   }, [isVerifiedStudent, loading, user]);
 
-  if (loading || (user && !isVerifiedStudent)) {
+  if (loading) {
     return <RouteLoader />;
   }
 
-  if (!user || !isVerifiedStudent) {
+  if (!user) {
     const params = new URLSearchParams();
     params.set("redirect", `${location.pathname}${location.search}`);
 
-    if (user && !isVerifiedStudent) {
-      params.set("verification", "required");
-    }
+    return (
+      <Navigate
+        to={{ pathname: "/login", search: `?${params.toString()}` }}
+        replace
+      />
+    );
+  }
+
+  if (!isVerifiedStudent) {
+    const params = new URLSearchParams();
+    params.set("redirect", `${location.pathname}${location.search}`);
+    params.set("verification", "required");
 
     return (
       <Navigate
