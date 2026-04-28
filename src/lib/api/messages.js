@@ -27,16 +27,39 @@ function saveConversationStore(conversations) {
   writeStoredValue(CONVERSATION_STORAGE_KEY, conversations);
 }
 
+function createClientMessageId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 function normalizeConversation(conversation) {
+  const seenMessageKeys = new Set();
+  const messages = (conversation.messages || [])
+    .map((message) => ({
+      ...message,
+      id: String(message.id),
+      clientMessageId: message.clientMessageId || "",
+      attachments: message.attachments || [],
+    }))
+    .filter((message) => {
+      const messageKey = message.clientMessageId || message.id;
+
+      if (seenMessageKeys.has(messageKey)) {
+        return false;
+      }
+
+      seenMessageKeys.add(messageKey);
+      return true;
+    });
+
   return {
     ...conversation,
     id: String(conversation.id),
     listingId: String(conversation.listingId),
-    messages: (conversation.messages || []).map((message) => ({
-      ...message,
-      id: String(message.id),
-      attachments: message.attachments || [],
-    })),
+    messages,
   };
 }
 
@@ -97,12 +120,14 @@ function normalizeMessageInput(messageInput) {
     return {
       body: messageInput,
       attachments: [],
+      clientMessageId: createClientMessageId(),
     };
   }
 
   return {
     body: messageInput.body || "",
     attachments: messageInput.attachments || [],
+    clientMessageId: messageInput.clientMessageId || createClientMessageId(),
   };
 }
 
@@ -126,6 +151,7 @@ export async function sendConversationMessage(conversationId, messageInput) {
 
     const nextMessage = {
       id: String(target.messages.length + 1),
+      clientMessageId: nextMessageInput.clientMessageId,
       from: "me",
       text: nextMessageInput.body,
       time,

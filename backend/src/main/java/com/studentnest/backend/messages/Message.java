@@ -30,6 +30,8 @@ public class Message
     @Column(nullable = false)
     private String senderUid;
 
+    private String clientMessageId;
+
     @Column(length = 5000)
     private String body;
 
@@ -61,6 +63,16 @@ public class Message
     public void setSenderUid(String senderUid)
     {
         this.senderUid = senderUid;
+    }
+
+    public String getClientMessageId()
+    {
+        return clientMessageId;
+    }
+
+    public void setClientMessageId(String clientMessageId)
+    {
+        this.clientMessageId = clientMessageId;
     }
 
     public String getBody()

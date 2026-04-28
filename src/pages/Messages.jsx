@@ -38,6 +38,7 @@ function getAttachmentIcon(type) {
 export default function Messages() {
   const [searchParams] = useSearchParams();
   const fileInputRef = useRef(null);
+  const sendingRef = useRef(false);
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -51,15 +52,18 @@ export default function Messages() {
 
   useEffect(() => {
     let active = true;
+    let refreshTimer;
 
-    async function loadConversations() {
-      setLoading(true);
-      setError("");
+    async function loadConversations({ showLoading = false, ensureRequested = false } = {}) {
+      if (showLoading) {
+        setLoading(true);
+      }
 
       try {
         let nextConversations = await getConversations();
 
         if (
+          ensureRequested &&
           requestedListingId &&
           !nextConversations.some(
             (conversation) => conversation.listingId === requestedListingId,
@@ -80,21 +84,26 @@ export default function Messages() {
         }
 
         setConversations(nextConversations);
+        setError("");
       } catch (loadError) {
-        if (active) {
+        if (active && showLoading) {
           setError(loadError.message || "Unable to load conversations.");
         }
       } finally {
-        if (active) {
+        if (active && showLoading) {
           setLoading(false);
         }
       }
     }
 
-    void loadConversations();
+    void loadConversations({ showLoading: true, ensureRequested: true });
+    refreshTimer = window.setInterval(() => {
+      void loadConversations();
+    }, 2500);
 
     return () => {
       active = false;
+      window.clearInterval(refreshTimer);
     };
   }, [requestedListingId]);
 
@@ -145,10 +154,15 @@ export default function Messages() {
   async function handleSend(event) {
     event.preventDefault();
 
-    if (!activeConversation || (!newMessage.trim() && pendingAttachments.length === 0)) {
+    if (
+      sendingRef.current ||
+      !activeConversation ||
+      (!newMessage.trim() && pendingAttachments.length === 0)
+    ) {
       return;
     }
 
+    sendingRef.current = true;
     setSending(true);
 
     try {
@@ -172,6 +186,7 @@ export default function Messages() {
     } catch (sendError) {
       setError(sendError.message || "Unable to send the message right now.");
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }

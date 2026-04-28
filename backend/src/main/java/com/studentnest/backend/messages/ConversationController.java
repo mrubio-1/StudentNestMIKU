@@ -8,8 +8,11 @@ import com.studentnest.backend.users.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -45,14 +48,37 @@ public class ConversationController
     }
 
     @GetMapping
-    @Transactional(readOnly = true)
+    @Transactional
     public List<ConversationResponse> getConversations(HttpServletRequest request)
     {
         UserIdentity identity = currentUserService.requireVerifiedStudent(request);
         userService.upsert(identity);
 
-        return conversationRepository.findByParticipantUidOrderByUpdatedAtDesc(identity.uid())
-                .stream()
+        List<Conversation> conversations = new ArrayList<>(
+                conversationRepository.findByParticipantUidOrContactUidOrderByUpdatedAtDesc(
+                        identity.uid(),
+                        identity.uid()
+                )
+        );
+        Set<Long> conversationIds = new HashSet<>();
+        conversations.forEach(conversation -> conversationIds.add(conversation.getId()));
+
+        for (Conversation conversation : conversationRepository.findByContactUidIsNull())
+        {
+            if (
+                    !conversationIds.contains(conversation.getId())
+                            && syncLegacyOwnerConversation(conversation, identity)
+            ) {
+                conversations.add(conversationRepository.save(conversation));
+                conversationIds.add(conversation.getId());
+            }
+        }
+
+        return conversations.stream()
+                .sorted(Comparator.comparing(
+                        Conversation::getUpdatedAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())
+                ))
                 .map(conversation -> toResponse(conversation, identity))
                 .toList();
     }
@@ -71,9 +97,17 @@ public class ConversationController
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "listingId is required.");
         }
 
-        Conversation conversation = conversationRepository
-                .findByParticipantUidAndListingId(identity.uid(), createRequest.listingId())
-                .orElseGet(() -> buildConversation(createRequest.listingId(), identity));
+        Listing listing = lookupListing(createRequest.listingId());
+
+        if (identity.uid().equals(listing.getOwnerUid()))
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot message your own listing.");
+        }
+
+        Conversation conversation = findExistingConversation(createRequest.listingId(), listing, identity)
+                .orElseGet(() -> buildConversation(listing, createRequest.listingId(), identity));
+
+        syncConversationParticipants(conversation, listing, identity);
 
         return toResponse(conversationRepository.save(conversation), identity);
     }
@@ -89,14 +123,31 @@ public class ConversationController
         Conversation conversation = conversationRepository.findById(conversationId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found."));
 
-        if (!identity.uid().equals(conversation.getParticipantUid()))
+        if (!identity.uid().equals(conversation.getParticipantUid())
+                && !identity.uid().equals(conversation.getContactUid()))
         {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You cannot post to this conversation.");
+        }
+
+        if (messageRequest.body().isBlank() && messageRequest.attachments().isEmpty())
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Message body or attachment is required.");
+        }
+
+        String clientMessageId = clean(messageRequest.clientMessageId());
+
+        if (clientMessageId != null && conversation.getMessages()
+                .stream()
+                .anyMatch(message -> identity.uid().equals(message.getSenderUid())
+                        && clientMessageId.equals(message.getClientMessageId())))
+        {
+            return toResponse(conversation, identity);
         }
 
         Message message = new Message();
         message.setSenderUid(identity.uid());
         message.setBody(messageRequest.body());
+        message.setClientMessageId(clientMessageId);
 
         for (AttachmentRequest attachmentRequest : messageRequest.attachments())
         {
@@ -115,13 +166,33 @@ public class ConversationController
         return toResponse(conversationRepository.save(conversation), identity);
     }
 
-    private Conversation buildConversation(String listingId, UserIdentity identity)
+    private java.util.Optional<Conversation> findExistingConversation(
+            String listingId,
+            Listing listing,
+            UserIdentity identity
+    ) {
+        if (listing.getOwnerUid() == null || listing.getOwnerUid().isBlank())
+        {
+            return conversationRepository.findByParticipantUidAndListingId(identity.uid(), listingId);
+        }
+
+        return conversationRepository.findByListingIdAndParticipantUidAndContactUid(
+                listingId,
+                identity.uid(),
+                listing.getOwnerUid()
+        ).or(() -> conversationRepository.findByParticipantUidAndListingId(identity.uid(), listingId));
+    }
+
+    private Conversation buildConversation(Listing listing, String listingId, UserIdentity identity)
     {
-        Listing listing = lookupListing(listingId);
         Conversation conversation = new Conversation();
         conversation.setParticipantUid(identity.uid());
+        conversation.setParticipantName(displayName(identity));
+        conversation.setParticipantInitials(initials(conversation.getParticipantName()));
+        conversation.setParticipantColor("bg-amber-100 text-amber-700");
         conversation.setListingId(listingId);
         conversation.setListingTitle(listing.getTitle());
+        conversation.setContactUid(listing.getOwnerUid());
         conversation.setContactName(
                 listing.getOwnerName() == null || listing.getOwnerName().isBlank()
                         ? "Listing contact"
@@ -133,6 +204,85 @@ public class ConversationController
         conversation.setUnread(0);
 
         return conversation;
+    }
+
+    private void syncConversationParticipants(
+            Conversation conversation,
+            Listing listing,
+            UserIdentity identity
+    ) {
+        if (conversation.getParticipantName() == null || conversation.getParticipantName().isBlank())
+        {
+            conversation.setParticipantName(displayName(identity));
+        }
+
+        if (conversation.getParticipantInitials() == null || conversation.getParticipantInitials().isBlank())
+        {
+            conversation.setParticipantInitials(initials(conversation.getParticipantName()));
+        }
+
+        if (conversation.getParticipantColor() == null || conversation.getParticipantColor().isBlank())
+        {
+            conversation.setParticipantColor("bg-amber-100 text-amber-700");
+        }
+
+        if (conversation.getContactUid() == null || conversation.getContactUid().isBlank())
+        {
+            conversation.setContactUid(listing.getOwnerUid());
+        }
+    }
+
+    private boolean syncLegacyOwnerConversation(Conversation conversation, UserIdentity identity)
+    {
+        if (conversation.getListingId() == null || conversation.getListingId().isBlank())
+        {
+            return false;
+        }
+
+        Listing listing;
+
+        try
+        {
+            listing = lookupListing(conversation.getListingId());
+        }
+        catch (ResponseStatusException error)
+        {
+            return false;
+        }
+
+        if (!identity.uid().equals(listing.getOwnerUid()))
+        {
+            return false;
+        }
+
+        conversation.setContactUid(identity.uid());
+
+        if (conversation.getContactName() == null || conversation.getContactName().isBlank())
+        {
+            conversation.setContactName(fallback(listing.getOwnerName(), "Listing contact"));
+        }
+
+        if (conversation.getContactInitials() == null || conversation.getContactInitials().isBlank())
+        {
+            conversation.setContactInitials(initials(conversation.getContactName()));
+        }
+
+        if (conversation.getParticipantName() == null || conversation.getParticipantName().isBlank())
+        {
+            conversation.setParticipantName("LSU Student");
+        }
+
+        if (conversation.getParticipantInitials() == null || conversation.getParticipantInitials().isBlank())
+        {
+            conversation.setParticipantInitials(initials(conversation.getParticipantName()));
+        }
+
+        if (conversation.getParticipantColor() == null || conversation.getParticipantColor().isBlank())
+        {
+            conversation.setParticipantColor("bg-amber-100 text-amber-700");
+        }
+
+        return true;
     }
 
     private Listing lookupListing(String listingId)
@@ -150,6 +300,16 @@ public class ConversationController
 
     private ConversationResponse toResponse(Conversation conversation, UserIdentity identity)
     {
+        boolean viewingAsParticipant = identity.uid().equals(conversation.getParticipantUid());
+        String displayName = viewingAsParticipant
+                ? fallback(conversation.getContactName(), "Listing contact")
+                : fallback(conversation.getParticipantName(), "LSU Student");
+        String displayInitials = viewingAsParticipant
+                ? fallback(conversation.getContactInitials(), initials(displayName))
+                : fallback(conversation.getParticipantInitials(), initials(displayName));
+        String displayColor = viewingAsParticipant
+                ? fallback(conversation.getContactColor(), "bg-purple-200 text-purple-700")
+                : fallback(conversation.getParticipantColor(), "bg-amber-100 text-amber-700");
         List<MessageResponse> messages = conversation.getMessages()
                 .stream()
                 .sorted(Comparator.comparing(Message::getCreatedAt, Comparator.nullsFirst(Comparator.naturalOrder())))
@@ -159,9 +319,9 @@ public class ConversationController
         return new ConversationResponse(
                 String.valueOf(conversation.getId()),
                 conversation.getListingId(),
-                conversation.getContactName(),
-                conversation.getContactInitials(),
-                conversation.getContactColor(),
+                displayName,
+                displayInitials,
+                displayColor,
                 conversation.getListingTitle(),
                 conversation.getLastMessage(),
                 messages.isEmpty() ? "Just now" : MESSAGE_TIME_FORMATTER.format(
@@ -169,7 +329,7 @@ public class ConversationController
                                 ? messages.get(messages.size() - 1).createdAt()
                                 : conversation.getUpdatedAt()
                 ),
-                conversation.getUnread() == null ? 0 : conversation.getUnread(),
+                unreadCountFor(conversation, identity),
                 messages
         );
     }
@@ -178,6 +338,7 @@ public class ConversationController
     {
         return new MessageResponse(
                 String.valueOf(message.getId()),
+                message.getClientMessageId(),
                 identity.uid().equals(message.getSenderUid()) ? "me" : "them",
                 message.getBody(),
                 message.getCreatedAt() == null ? "Just now" : MESSAGE_TIME_FORMATTER.format(message.getCreatedAt()),
@@ -208,6 +369,36 @@ public class ConversationController
                 : "Sent " + attachmentCount + " files";
     }
 
+    private int unreadCountFor(Conversation conversation, UserIdentity identity)
+    {
+        return conversation.getMessages()
+                .stream()
+                .max(Comparator.comparing(Message::getCreatedAt, Comparator.nullsFirst(Comparator.naturalOrder())))
+                .filter(message -> !identity.uid().equals(message.getSenderUid()))
+                .map(message -> 1)
+                .orElse(0);
+    }
+
+    private String displayName(UserIdentity identity)
+    {
+        if (identity.displayName() != null && !identity.displayName().isBlank())
+        {
+            return identity.displayName();
+        }
+
+        return identity.email().split("@")[0];
+    }
+
+    private String fallback(String value, String fallback)
+    {
+        return value == null || value.isBlank() ? fallback : value;
+    }
+
+    private String clean(String value)
+    {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
     private String initials(String value)
     {
         if (value == null || value.isBlank())
@@ -233,10 +424,11 @@ public class ConversationController
     {
     }
 
-    public record SendMessageRequest(String body, List<AttachmentRequest> attachments)
+    public record SendMessageRequest(String body, List<AttachmentRequest> attachments, String clientMessageId)
     {
         public SendMessageRequest
         {
+            body = body == null ? "" : body.trim();
             attachments = attachments == null ? List.of() : attachments;
         }
     }
@@ -261,6 +453,7 @@ public class ConversationController
 
     public record MessageResponse(
             String id,
+            String clientMessageId,
             String from,
             String text,
             String time,

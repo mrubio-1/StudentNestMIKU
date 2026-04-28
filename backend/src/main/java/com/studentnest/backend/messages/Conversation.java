@@ -25,6 +25,10 @@ public class Conversation
     @Column(nullable = false)
     private String participantUid;
 
+    private String contactUid;
+    private String participantName;
+    private String participantInitials;
+    private String participantColor;
     private String listingId;
     private String listingTitle;
     private String contactName;
@@ -51,6 +55,46 @@ public class Conversation
     public void setParticipantUid(String participantUid)
     {
         this.participantUid = participantUid;
+    }
+
+    public String getContactUid()
+    {
+        return contactUid;
+    }
+
+    public void setContactUid(String contactUid)
+    {
+        this.contactUid = contactUid;
+    }
+
+    public String getParticipantName()
+    {
+        return participantName;
+    }
+
+    public void setParticipantName(String participantName)
+    {
+        this.participantName = participantName;
+    }
+
+    public String getParticipantInitials()
+    {
+        return participantInitials;
+    }
+
+    public void setParticipantInitials(String participantInitials)
+    {
+        this.participantInitials = participantInitials;
+    }
+
+    public String getParticipantColor()
+    {
+        return participantColor;
+    }
+
+    public void setParticipantColor(String participantColor)
+    {
+        this.participantColor = participantColor;
     }
 
     public String getListingId()
