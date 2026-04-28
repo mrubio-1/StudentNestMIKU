@@ -8,6 +8,7 @@ import {
   getFriendlyAuthError,
   isLsuEmail,
   normalizeEmail,
+  sendStudentVerificationEmail,
 } from "../lib/auth";
 
 export default function Login() {
@@ -50,8 +51,9 @@ export default function Login() {
       await reload(credential.user);
 
       if (!credential.user.emailVerified) {
+        await sendStudentVerificationEmail(credential.user);
         await signOut(auth);
-        setError("Open the verification link sent to your LSU email before logging in.");
+        setError("We sent a fresh verification link. Check your LSU inbox, spam, and quarantine before logging in.");
         return;
       }
 

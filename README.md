@@ -34,6 +34,16 @@ The local database persists in `backend/data/`.
 To inspect or delete local data, open `http://localhost:8080/h2-console` while the backend is running.
 Use JDBC URL `jdbc:h2:file:./data/studentnest`, username `sa`, and a blank password.
 
+## Manually Verify A Firebase User
+
+If LSU blocks a Firebase verification email during testing, you can mark the Firebase Auth user as verified with a service account key:
+
+```bash
+node scripts/verify-firebase-user.mjs student@lsu.edu /path/to/firebase-service-account.json
+```
+
+After that, have the student log out and log back in so Firebase refreshes their verified status.
+
 ## Project Structure
 
 ```
