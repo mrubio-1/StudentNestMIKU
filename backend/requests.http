@@ -1,19 +1,27 @@
 ### Create listing
 POST http://localhost:8080/api/listings
+Authorization: Bearer paste-firebase-id-token-here
 Content-Type: application/json
 
 {
   "title": "The Hub at Baton Rouge",
-  "price": 950,
+  "address": "310 W State St, Baton Rouge, LA",
+  "latitude": 30.4245,
+  "longitude": -91.1795,
+  "monthlyRent": 950,
+  "bedroomCount": 2,
+  "bathroomCount": 2,
   "moveInDate": "2026-08-10",
-  "totalBedrooms": 2,
-  "totalBathrooms": 2,
-  "spotsAvailable": 1,
-  "unitType": "2x2",
+  "availableSpots": 1,
+  "totalSpots": 2,
+  "imageUrl": "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=1200&q=80",
   "description": "Modern student housing near LSU.",
-  "location": "Baton Rouge",
-  "distanceToCampus": "Walking distance"
+  "amenities": ["Wi-Fi Included", "Parking"]
 }
 
 ### Get listings
 GET http://localhost:8080/api/listings
+Authorization: Bearer paste-firebase-id-token-here
+
+### View admin data
+GET http://localhost:8080/api/admin/listings

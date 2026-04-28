@@ -1,41 +1,38 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ArrowRight, MailCheck } from "lucide-react";
-import { createUserWithEmailAndPassword } from "firebase/auth";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import {
+  createUserWithEmailAndPassword,
+  signOut,
+  updateProfile,
+} from "firebase/auth";
 import Navbar from "../components/Navbar";
-import { auth, db } from "../lib/firebase";
+import { auth } from "../lib/firebase";
 import {
   getFriendlyAuthError,
   isLsuEmail,
   normalizeEmail,
+  sendStudentVerificationEmail,
 } from "../lib/auth";
 
 export default function Signup() {
-  const navigate = useNavigate();
-
-  const [username, setUsername] = useState("");
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-
   const [error, setError] = useState("");
+  const [verificationSentTo, setVerificationSentTo] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSignup(event) {
     event.preventDefault();
     setError("");
 
-    const trimmedUsername = username.trim().toLowerCase();
     const normalizedEmail = normalizeEmail(email);
+    const trimmedName = fullName.trim();
 
-    if (!trimmedUsername) {
-      setError("Choose a username to create your account.");
-      return;
-    }
-
-    if (trimmedUsername.length < 3) {
-      setError("Choose a username with at least 3 characters.");
+    if (trimmedName.length < 2) {
+      setError("Enter your first and last name.");
       return;
     }
 
@@ -57,37 +54,21 @@ export default function Signup() {
     setSubmitting(true);
 
     try {
-      const usernameRef = doc(db, "usernames", trimmedUsername);
-      const usernameSnap = await getDoc(usernameRef);
-
-      if (usernameSnap.exists()) {
-        setError("That username is already taken.");
-        setSubmitting(false);
-        return;
-      }
-
       const credential = await createUserWithEmailAndPassword(
         auth,
         normalizedEmail,
-        password
+        password,
       );
 
-      const firebaseUser = credential.user;
-
-      await setDoc(doc(db, "users", firebaseUser.uid), {
-        uid: firebaseUser.uid,
-        username: trimmedUsername,
-        email: normalizedEmail,
-        createdAt: serverTimestamp(),
+      await updateProfile(credential.user, {
+        displayName: trimmedName,
       });
+      await sendStudentVerificationEmail(credential.user);
+      await signOut(auth);
 
-      await setDoc(doc(db, "usernames", trimmedUsername), {
-        uid: firebaseUser.uid,
-        email: normalizedEmail,
-        createdAt: serverTimestamp(),
-      });
-
-      navigate("/messages", { replace: true });
+      setVerificationSentTo(normalizedEmail);
+      setPassword("");
+      setConfirmPassword("");
     } catch (firebaseError) {
       setError(getFriendlyAuthError(firebaseError));
     } finally {
@@ -113,13 +94,21 @@ export default function Signup() {
                   Create your account
                 </h1>
                 <p className="mt-2 text-sm leading-6 text-slate-500">
-                  Use your LSU email and choose a username to get started.
+                  Use your LSU email to get started.
                 </p>
               </div>
               <div className="rounded-2xl bg-yellow-100 p-3 text-yellow-700">
                 <MailCheck className="h-6 w-6" />
               </div>
             </div>
+
+            {verificationSentTo ? (
+              <div className="mb-5 rounded-2xl border border-green-200 bg-green-50 px-4 py-4 text-sm leading-6 text-green-800">
+                We sent a one-time verification link to{" "}
+                <span className="font-semibold">{verificationSentTo}</span>.
+                Open that link, then log in to finish setting up your profile.
+              </div>
+            ) : null}
 
             {error ? (
               <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700">
@@ -130,14 +119,14 @@ export default function Signup() {
             <form className="space-y-5" onSubmit={handleSignup}>
               <label className="block">
                 <span className="mb-2 block text-sm font-semibold text-slate-700">
-                  Username
+                  Full Name
                 </span>
                 <input
                   type="text"
-                  autoComplete="username"
-                  value={username}
-                  onChange={(event) => setUsername(event.target.value)}
-                  placeholder="Choose a username"
+                  autoComplete="name"
+                  value={fullName}
+                  onChange={(event) => setFullName(event.target.value)}
+                  placeholder="Maya Johnson"
                   className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-900 outline-none transition focus:border-purple-400 focus:bg-white focus:ring-4 focus:ring-purple-100"
                 />
               </label>

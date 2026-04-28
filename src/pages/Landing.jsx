@@ -17,8 +17,8 @@ const mapImage =
 const features = [
   {
     icon: ShieldCheck,
-    title: "Verified Students Only",
-    desc: "Every user requires an @lsu.edu email verification. No more sketchy scammers from social media.",
+    title: "LSU Students Only",
+    desc: "Every account starts with an @lsu.edu email so the community stays focused on campus housing.",
     color: "bg-blue-100 text-blue-700",
   },
   {
@@ -44,7 +44,7 @@ const features = [
 const steps = [
   {
     step: "01",
-    title: "Verify & Create Profile",
+    title: "Create Your Profile",
     desc: "Sign up with your university email to ensure a trusted community.",
   },
   {
@@ -89,7 +89,7 @@ export default function Landing() {
               </h1>
               <p className="text-xl text-slate-600 mb-10 leading-relaxed">
                 Stop scrolling through messy social media posts. Discover
-                verified off-campus apartments, filtering by budget, move-in
+                off-campus apartments, filtering by budget, move-in
                 dates, and roommate preferences—all on one interactive map.
               </p>
 
@@ -106,7 +106,7 @@ export default function Landing() {
                   className="bg-white hover:bg-slate-50 text-slate-800 border-2 border-slate-200 px-8 py-4 rounded-xl font-semibold shadow-sm transition-all hover:-translate-y-1 hover:border-purple-300 flex justify-center items-center gap-2"
                 >
                   <UserCheck className="w-5 h-5 text-purple-700" />
-                  Verify LSU Email
+	                  Create Account
                 </Link>
               </div>
             </div>
@@ -215,7 +215,7 @@ export default function Landing() {
                     <div>
                       <h4 className="font-bold">Team MIKU</h4>
                       <p className="text-xs text-slate-400">
-                        Project Proposal Demo
+	                        Student housing workspace
                       </p>
                     </div>
                   </div>
@@ -247,8 +247,7 @@ export default function Landing() {
             Ready to find your nest?
           </h2>
           <p className="text-purple-200 text-lg mb-10">
-            Join the growing community of verified students finding reliable
-            off-campus housing.
+            Join LSU students finding reliable off-campus housing.
           </p>
           <div className="flex justify-center gap-4">
             <Link
@@ -268,7 +267,7 @@ export default function Landing() {
           <span className="font-bold text-lg text-slate-800">StudentNest</span>
         </div>
         <p className="mb-2">
-          A verified roommate matching platform designed for students.
+          A roommate matching platform designed for LSU students.
         </p>
         <p className="text-sm">
           &copy; {new Date().getFullYear()} Team MIKU. All rights reserved.

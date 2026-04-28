@@ -127,7 +127,7 @@ export default function PinInfoPanel({ listing }) {
             View Details <ArrowRight className="w-4 h-4" />
           </Link>
           <Link
-            to="/messages"
+            to={`/messages?listing=${listing.id}`}
             className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-sm font-medium px-4 py-2.5 rounded-lg transition-all flex items-center justify-center gap-2"
           >
             <MessageSquare className="w-4 h-4" /> Message

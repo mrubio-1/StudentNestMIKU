@@ -64,7 +64,7 @@ export function AuthProvider({ children }) {
         user,
         loading,
         isVerifiedStudent: Boolean(
-          user?.email && isLsuEmail(user.email),
+          user?.email && user.emailVerified && isLsuEmail(user.email),
         ),
         refreshUser,
         logout,

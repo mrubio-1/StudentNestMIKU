@@ -9,18 +9,30 @@ A verified roommate & apartment matching platform built for LSU students.
 - **Tailwind CSS v4**
 - **React Router** for page navigation
 - **Lucide React** for icons
+- **Spring Boot + Spring Data JPA** for the local API
+- **H2 file database** for local persistence
 
 ## Getting Started
 
 ```bash
-# Install dependencies
+# 1. Start the Spring Boot API
+cd backend
+./mvnw spring-boot:run
+```
+
+```bash
+# 2. In another terminal, install frontend dependencies
 npm install
 
-# Start the dev server
+# 3. Start the Vite dev server
 npm run dev
 ```
 
-The app will be available at `http://localhost:5173`.
+The frontend runs at `http://localhost:5173` and calls the backend at `http://localhost:8080/api`.
+The local database persists in `backend/data/`.
+
+To inspect or delete local data, open `http://localhost:8080/h2-console` while the backend is running.
+Use JDBC URL `jdbc:h2:file:./data/studentnest`, username `sa`, and a blank password.
 
 ## Project Structure
 
@@ -31,13 +43,13 @@ src/
   index.css             # Tailwind + custom animations
   pages/
     Landing.jsx         # Main landing page (hero, features, how-it-works, CTA, footer)
-    Login.jsx           # Login form (rough sketch)
-    Signup.jsx          # Sign-up form (rough sketch)
-    Dashboard.jsx       # Roommate browser with search + cards (rough sketch)
-    MapPage.jsx         # Map-based listing view (rough sketch)
-    Messages.jsx        # Chat interface (rough sketch)
-    Profile.jsx         # User profile page (rough sketch)
-    ListingDetail.jsx   # Single listing detail page (rough sketch)
+    Login.jsx           # LSU-only login
+    Signup.jsx          # LSU signup + verification link
+    Dashboard.jsx       # Roommate browser with search + cards
+    MapPage.jsx         # Map-based listing browser
+    Messages.jsx        # Chat with PDF/image uploads
+    Profile.jsx         # User profile page
+    ListingDetail.jsx   # Single listing detail page
 ```
 
 ## Routes
@@ -45,13 +57,16 @@ src/
 | Route            | Status          | Description                     |
 |------------------|-----------------|---------------------------------|
 | `/`              | Done            | Landing page                    |
-| `/login`         | Rough sketch    | Login page                      |
-| `/signup`        | Rough sketch    | Sign-up page                    |
-| `/dashboard`     | Rough sketch    | User dashboard                  |
-| `/map`           | Rough sketch    | Map-based listing browser       |
-| `/messages`      | Rough sketch    | Messaging system                |
-| `/profile/:id`   | Rough sketch    | User profile page               |
-| `/listing/:id`   | Rough sketch    | Individual listing detail page  |
+| `/login`         | Done            | Login page                      |
+| `/signup`        | Done            | Sign-up page                    |
+| `/verify-email`  | Done            | Firebase verification landing   |
+| `/onboarding`    | Done            | Required profile setup          |
+| `/dashboard`     | Done            | User dashboard                  |
+| `/map`           | Done            | Map-based listing browser       |
+| `/messages`      | Done            | Messaging system                |
+| `/profile/:id`   | Done            | User profile page               |
+| `/listing/:id`   | Done            | Individual listing detail page  |
+| `/listings/new`  | Done            | Create a listing                |
 
 ## Team
 

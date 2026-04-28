@@ -1,168 +1,227 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
+  ChevronLeft,
+  CircleDot,
+  Download,
+  FileText,
+  Image,
   MessageSquareText,
+  Paperclip,
   Search,
   Send,
-  CircleDot,
-  ChevronLeft,
+  X,
 } from "lucide-react";
-import {
-  addDoc,
-  collection,
-  getDocs,
-  onSnapshot,
-  orderBy,
-  query,
-  serverTimestamp,
-} from "firebase/firestore";
 import Navbar from "../components/Navbar";
-import { useAuth } from "../hooks/useAuth";
-import { db } from "../lib/firebase";
+import {
+  createConversationForListing,
+  getConversations,
+  sendConversationMessage,
+} from "../lib/api/messages";
 
-const avatarColors = [
-  "bg-purple-200 text-purple-700",
-  "bg-blue-200 text-blue-700",
-  "bg-yellow-200 text-yellow-700",
-  "bg-green-200 text-green-700",
-  "bg-pink-200 text-pink-700",
-  "bg-indigo-200 text-indigo-700",
-];
+const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024;
+const ACCEPTED_FILE_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif"];
 
-function getInitials(name) {
-  if (!name) return "?";
-  return name.slice(0, 2).toUpperCase();
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Unable to read this file."));
+    reader.readAsDataURL(file);
+  });
 }
 
-function getColorByIndex(index) {
-  return avatarColors[index % avatarColors.length];
-}
-
-function buildConversationId(uidA, uidB) {
-  return [uidA, uidB].sort().join("_");
-}
-
-function formatTime(value) {
-  if (!value) return "";
-  const date = typeof value?.toDate === "function" ? value.toDate() : new Date(value);
-  return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+function getAttachmentIcon(type) {
+  return type?.startsWith("image/") ? Image : FileText;
 }
 
 export default function Messages() {
-  const { user } = useAuth();
-
-  const [users, setUsers] = useState([]);
-  const [activeUser, setActiveUser] = useState(null);
-  const [messages, setMessages] = useState([]);
+  const [searchParams] = useSearchParams();
+  const fileInputRef = useRef(null);
+  const [conversations, setConversations] = useState([]);
+  const [activeConversationId, setActiveConversationId] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [newMessage, setNewMessage] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileShowChat, setMobileShowChat] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
+  const [pendingAttachments, setPendingAttachments] = useState([]);
+  const requestedListingId = searchParams.get("listing");
 
   useEffect(() => {
-    async function loadUsers() {
-      if (!user?.uid) return;
+    let active = true;
+
+    async function loadConversations() {
+      setLoading(true);
+      setError("");
 
       try {
-        setLoading(true);
-        const snapshot = await getDocs(collection(db, "users"));
+        let nextConversations = await getConversations();
 
-        const loadedUsers = snapshot.docs
-          .map((docSnap, index) => ({
-            id: docSnap.id,
-            color: getColorByIndex(index),
-            ...docSnap.data(),
-          }))
-          .filter((person) => person.uid !== user.uid);
-
-        setUsers(loadedUsers);
-
-        if (loadedUsers.length > 0) {
-          setActiveUser(loadedUsers[0]);
+        if (
+          requestedListingId &&
+          !nextConversations.some(
+            (conversation) => conversation.listingId === requestedListingId,
+          )
+        ) {
+          const createdConversation =
+            await createConversationForListing(requestedListingId);
+          nextConversations = [
+            createdConversation,
+            ...nextConversations.filter(
+              (conversation) => conversation.id !== createdConversation.id,
+            ),
+          ];
         }
-      } catch (err) {
-        setError("Could not load users.");
+
+        if (!active) {
+          return;
+        }
+
+        setConversations(nextConversations);
+      } catch (loadError) {
+        if (active) {
+          setError(loadError.message || "Unable to load conversations.");
+        }
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
-    loadUsers();
-  }, [user]);
+    void loadConversations();
+
+    return () => {
+      active = false;
+    };
+  }, [requestedListingId]);
+
+  const filteredConversations = useMemo(
+    () =>
+      conversations.filter(
+        (conversation) =>
+          conversation.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          conversation.listing.toLowerCase().includes(searchQuery.toLowerCase()),
+      ),
+    [conversations, searchQuery],
+  );
 
   useEffect(() => {
-    if (!user?.uid || !activeUser?.uid) {
-      setMessages([]);
+    if (!filteredConversations.length) {
+      setActiveConversationId(null);
       return;
     }
 
-    const conversationId = buildConversationId(user.uid, activeUser.uid);
+    if (requestedListingId) {
+      const requestedConversation = filteredConversations.find(
+        (conversation) => conversation.listingId === requestedListingId,
+      );
 
-    const messagesRef = collection(
-      db,
-      "conversations",
-      conversationId,
-      "messages"
-    );
-
-    const q = query(messagesRef, orderBy("createdAt", "asc"));
-
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const loadedMessages = snapshot.docs.map((docSnap) => ({
-          id: docSnap.id,
-          ...docSnap.data(),
-        }));
-
-        setMessages(loadedMessages);
-      },
-      () => {
-        setError("Could not load messages.");
+      if (requestedConversation) {
+        setActiveConversationId(requestedConversation.id);
+        return;
       }
-    );
+    }
 
-    return unsubscribe;
-  }, [user, activeUser]);
+    if (
+      activeConversationId &&
+      filteredConversations.some(
+        (conversation) => conversation.id === activeConversationId,
+      )
+    ) {
+      return;
+    }
 
-  const filteredUsers = useMemo(() => {
-    return users.filter((person) =>
-      person.username?.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-  }, [users, searchQuery]);
+    setActiveConversationId(filteredConversations[0].id);
+  }, [activeConversationId, filteredConversations, requestedListingId]);
+
+  const activeConversation =
+    filteredConversations.find(
+      (conversation) => conversation.id === activeConversationId,
+    ) || null;
 
   async function handleSend(event) {
     event.preventDefault();
 
-    if (!user?.uid || !activeUser?.uid || !newMessage.trim() || sending) return;
+    if (!activeConversation || (!newMessage.trim() && pendingAttachments.length === 0)) {
+      return;
+    }
+
+    setSending(true);
 
     try {
-      setSending(true);
-
-      const conversationId = buildConversationId(user.uid, activeUser.uid);
-
-      await addDoc(
-        collection(db, "conversations", conversationId, "messages"),
+      const updatedConversation = await sendConversationMessage(
+        activeConversation.id,
         {
-          senderUid: user.uid,
-          receiverUid: activeUser.uid,
-          text: newMessage.trim(),
-          createdAt: serverTimestamp(),
-        }
+          body: newMessage.trim(),
+          attachments: pendingAttachments,
+        },
       );
 
+      setConversations((currentConversations) =>
+        currentConversations.map((conversation) =>
+          conversation.id === updatedConversation.id
+            ? updatedConversation
+            : conversation,
+        ),
+      );
       setNewMessage("");
-    } catch (err) {
-      setError("Could not send your message.");
+      setPendingAttachments([]);
+    } catch (sendError) {
+      setError(sendError.message || "Unable to send the message right now.");
     } finally {
       setSending(false);
     }
   }
 
-  function handleSelectUser(person) {
-    setActiveUser(person);
+  function handleSelectConversation(conversationId) {
+    setActiveConversationId(conversationId);
     setMobileShowChat(true);
+  }
+
+  async function handleFileSelect(event) {
+    const selectedFiles = Array.from(event.target.files || []);
+    event.target.value = "";
+
+    if (selectedFiles.length === 0) {
+      return;
+    }
+
+    setError("");
+
+    try {
+      const nextAttachments = await Promise.all(
+        selectedFiles.map(async (file) => {
+          if (!ACCEPTED_FILE_TYPES.includes(file.type)) {
+            throw new Error("Upload PDFs or image files only.");
+          }
+
+          if (file.size > MAX_ATTACHMENT_BYTES) {
+            throw new Error("Keep each upload under 2 MB for now.");
+          }
+
+          return {
+            id: `${Date.now()}-${file.name}`,
+            name: file.name,
+            type: file.type,
+            size: file.size,
+            url: await readFileAsDataUrl(file),
+          };
+        }),
+      );
+
+      setPendingAttachments((current) => [...current, ...nextAttachments].slice(0, 4));
+    } catch (uploadError) {
+      setError(uploadError.message || "Unable to attach that file.");
+    }
+  }
+
+  function removePendingAttachment(attachmentId) {
+    setPendingAttachments((current) =>
+      current.filter((attachment) => attachment.id !== attachmentId),
+    );
   }
 
   return (
@@ -180,9 +239,7 @@ export default function Messages() {
               </div>
               <div>
                 <h1 className="text-lg font-bold text-slate-900">Messages</h1>
-                <p className="text-xs text-slate-500">
-                  {users.length} user{users.length !== 1 ? "s" : ""}
-                </p>
+                <p className="text-xs text-slate-500">Talk with other students</p>
               </div>
             </div>
 
@@ -190,62 +247,67 @@ export default function Messages() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search users..."
+                placeholder="Search conversations..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(event) => setSearchQuery(event.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-purple-400 focus:bg-white focus:ring-4 focus:ring-purple-100"
               />
             </div>
-
-            {error ? (
-              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                {error}
-              </div>
-            ) : null}
           </div>
 
           <div className="flex-1 overflow-y-auto">
             {loading ? (
               <div className="p-8 text-center text-sm text-slate-400">
-                Loading users...
+                Loading conversations...
               </div>
-            ) : filteredUsers.length > 0 ? (
-              filteredUsers.map((person) => (
+            ) : error && conversations.length === 0 ? (
+              <div className="p-8 text-center text-sm text-red-500">
+                {error}
+              </div>
+            ) : filteredConversations.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-400">
+                No conversations found.
+              </div>
+            ) : (
+              filteredConversations.map((conversation) => (
                 <button
-                  key={person.uid}
+                  key={conversation.id}
                   type="button"
-                  onClick={() => handleSelectUser(person)}
+                  onClick={() => handleSelectConversation(conversation.id)}
                   className={`w-full flex items-start gap-3 p-4 text-left transition hover:bg-slate-50 ${
-                    activeUser?.uid === person.uid
+                    activeConversation?.id === conversation.id
                       ? "bg-purple-50 border-l-4 border-purple-600"
                       : "border-l-4 border-transparent"
                   }`}
                 >
                   <div
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold ${person.color}`}
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold ${conversation.color}`}
                   >
-                    {getInitials(person.username)}
+                    {conversation.initials}
                   </div>
-
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate font-semibold text-slate-900">
-                        {person.username}
+                        {conversation.name}
+                      </span>
+                      <span className="shrink-0 text-xs text-slate-400">
+                        {conversation.time}
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs font-medium text-purple-600">
-                      StudentNest Chat
+                      {conversation.listing}
                     </p>
                     <p className="mt-1 truncate text-sm text-slate-500">
-                      {person.email}
+                      {conversation.lastMessage}
                     </p>
                   </div>
+                  {conversation.unread > 0 ? (
+                    <span className="mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-purple-600 text-[10px] font-bold text-white">
+                      {conversation.unread}
+                    </span>
+                  ) : null}
                 </button>
               ))
-            ) : (
-              <div className="p-8 text-center text-sm text-slate-400">
-                No users found.
-              </div>
             )}
           </div>
         </aside>
@@ -253,7 +315,7 @@ export default function Messages() {
         <main
           className={`${mobileShowChat ? "flex" : "hidden md:flex"} flex-1 flex-col bg-slate-50`}
         >
-          {activeUser ? (
+          {activeConversation ? (
             <>
               <div className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 shadow-sm md:px-6">
                 <button
@@ -263,85 +325,161 @@ export default function Messages() {
                 >
                   <ChevronLeft className="h-5 w-5" />
                 </button>
-
                 <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold ${activeUser.color}`}
+                  className={`flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold ${activeConversation.color}`}
                 >
-                  {getInitials(activeUser.username)}
+                  {activeConversation.initials}
                 </div>
-
                 <div className="min-w-0">
                   <h2 className="font-bold text-slate-900">
-                    {activeUser.username}
+                    {activeConversation.name}
                   </h2>
                   <div className="flex items-center gap-1.5 text-xs text-slate-500">
                     <CircleDot className="h-3 w-3 text-green-500" />
-                    StudentNest Chat
+                    {activeConversation.listing}
                   </div>
                 </div>
               </div>
 
               <div className="flex-1 overflow-y-auto px-4 py-6 md:px-6">
                 <div className="mx-auto max-w-3xl space-y-4">
-                  {messages.length > 0 ? (
-                    messages.map((msg) => {
-                      const isMe = msg.senderUid === user.uid;
+                  {activeConversation.messages.map((message) => (
+                    <div
+                      key={message.id}
+                      className={`flex ${message.from === "me" ? "justify-end" : "justify-start"}`}
+                    >
+                      <div
+                        className={`max-w-[75%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm ${
+                          message.from === "me"
+                            ? "bg-purple-600 text-white rounded-br-md"
+                            : "bg-white text-slate-900 border border-slate-200 rounded-bl-md"
+                        }`}
+                      >
+                        {message.text ? <p>{message.text}</p> : null}
+                        {message.attachments?.length > 0 ? (
+                          <div className="mt-3 space-y-2">
+                            {message.attachments.map((attachment) => {
+                              const AttachmentIcon = getAttachmentIcon(attachment.type);
+                              const isImage = attachment.type?.startsWith("image/");
 
-                      return (
-                        <div
-                          key={msg.id}
-                          className={`flex ${isMe ? "justify-end" : "justify-start"}`}
-                        >
-                          <div
-                            className={`max-w-[75%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm ${
-                              isMe
-                                ? "bg-purple-600 text-white rounded-br-md"
-                                : "bg-white text-slate-900 border border-slate-200 rounded-bl-md"
-                            }`}
-                          >
-                            <p>{msg.text}</p>
-                            <p
-                              className={`mt-1.5 text-[10px] ${
-                                isMe ? "text-purple-200" : "text-slate-400"
-                              }`}
-                            >
-                              {formatTime(msg.createdAt)}
-                            </p>
+                              return (
+                                <a
+                                  key={attachment.id}
+                                  href={attachment.url}
+                                  download={attachment.name}
+                                  className={`block rounded-xl ${
+                                    message.from === "me"
+                                      ? "bg-white/15 text-white"
+                                      : "bg-slate-50 text-slate-700"
+                                  }`}
+                                >
+                                  {isImage ? (
+                                    <img
+                                      src={attachment.url}
+                                      alt={attachment.name}
+                                      className="max-h-48 w-full rounded-xl object-cover"
+                                    />
+                                  ) : (
+                                    <span className="flex items-center gap-2 px-3 py-2 text-xs font-semibold">
+                                      <AttachmentIcon className="h-4 w-4" />
+                                      <span className="min-w-0 flex-1 truncate">
+                                        {attachment.name}
+                                      </span>
+                                      <Download className="h-4 w-4" />
+                                    </span>
+                                  )}
+                                </a>
+                              );
+                            })}
                           </div>
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <div className="flex justify-center">
-                      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500 shadow-sm">
-                        No messages yet. Start the conversation.
+                        ) : null}
+                        <p
+                          className={`mt-1.5 text-[10px] ${
+                            message.from === "me"
+                              ? "text-purple-200"
+                              : "text-slate-400"
+                          }`}
+                        >
+                          {message.time}
+                        </p>
                       </div>
                     </div>
-                  )}
+                  ))}
                 </div>
               </div>
 
               <div className="border-t border-slate-200 bg-white px-4 py-3 md:px-6">
-                <form
-                  onSubmit={handleSend}
-                  className="mx-auto flex max-w-3xl items-center gap-3"
-                >
-                  <input
-                    type="text"
-                    value={newMessage}
-                    onChange={(e) => setNewMessage(e.target.value)}
-                    placeholder="Type a message..."
-                    className="flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-purple-400 focus:bg-white focus:ring-4 focus:ring-purple-100"
-                  />
+                {error ? (
+                  <p className="mx-auto mb-3 max-w-3xl text-sm text-red-500">
+                    {error}
+                  </p>
+                ) : null}
+	                <form
+	                  onSubmit={handleSend}
+	                  className="mx-auto max-w-3xl"
+	                >
+                    {pendingAttachments.length > 0 ? (
+                      <div className="mb-3 flex flex-wrap gap-2">
+                        {pendingAttachments.map((attachment) => {
+                          const AttachmentIcon = getAttachmentIcon(attachment.type);
 
-                  <button
-                    type="submit"
-                    disabled={!newMessage.trim() || sending}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-purple-600 text-white transition hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    <Send className="h-4 w-4" />
-                  </button>
-                </form>
+                          return (
+                            <span
+                              key={attachment.id}
+                              className="inline-flex max-w-full items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600"
+                            >
+                              <AttachmentIcon className="h-4 w-4 shrink-0 text-purple-600" />
+                              <span className="max-w-48 truncate">{attachment.name}</span>
+                              <button
+                                type="button"
+                                onClick={() => removePendingAttachment(attachment.id)}
+                                className="rounded-full p-0.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700"
+                                aria-label={`Remove ${attachment.name}`}
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+
+                    <div className="flex items-center gap-3">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        multiple
+                        accept="application/pdf,image/*"
+                        onChange={handleFileSelect}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-600 transition hover:border-purple-300 hover:text-purple-700"
+                        aria-label="Attach files"
+                      >
+                        <Paperclip className="h-4 w-4" />
+                      </button>
+                      <input
+                        type="text"
+                        value={newMessage}
+                        onChange={(event) => setNewMessage(event.target.value)}
+                        placeholder="Type a message..."
+                        className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none transition focus:border-purple-400 focus:bg-white focus:ring-4 focus:ring-purple-100"
+                      />
+                      <button
+                        type="submit"
+                        disabled={
+                          sending ||
+                          (!newMessage.trim() && pendingAttachments.length === 0)
+                        }
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-purple-600 text-white transition hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Send className="h-4 w-4" />
+                      </button>
+                    </div>
+	                </form>
               </div>
             </>
           ) : (
@@ -353,7 +491,7 @@ export default function Messages() {
                 Your messages
               </h2>
               <p className="mt-2 max-w-sm text-sm leading-relaxed text-slate-500">
-                Select a user from the sidebar to start chatting.
+                Select a conversation to read messages about a listing.
               </p>
             </div>
           )}

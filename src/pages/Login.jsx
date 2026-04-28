@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Mail } from "lucide-react";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { reload, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import Navbar from "../components/Navbar";
 import { auth } from "../lib/firebase";
 import {
@@ -14,7 +14,9 @@ export default function Login() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const redirectTo = searchParams.get("redirect") || "/messages";
+  const redirectTo = searchParams.get("redirect") || "/dashboard";
+  const verified = searchParams.get("verified") === "1";
+  const verificationRequired = searchParams.get("verification") === "required";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,7 +42,19 @@ export default function Login() {
     setSubmitting(true);
 
     try {
-      await signInWithEmailAndPassword(auth, normalizedEmail, password);
+      const credential = await signInWithEmailAndPassword(
+        auth,
+        normalizedEmail,
+        password,
+      );
+      await reload(credential.user);
+
+      if (!credential.user.emailVerified) {
+        await signOut(auth);
+        setError("Open the verification link sent to your LSU email before logging in.");
+        return;
+      }
+
       navigate(redirectTo, { replace: true });
     } catch (firebaseError) {
       setError(getFriendlyAuthError(firebaseError));
@@ -85,6 +99,18 @@ export default function Login() {
                   <Mail className="h-6 w-6" />
                 </div>
               </div>
+
+              {verified ? (
+                <div className="mb-5 rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm leading-6 text-green-700">
+                  Your LSU email is verified. Log in to finish setting up your profile.
+                </div>
+              ) : null}
+
+              {verificationRequired ? (
+                <div className="mb-5 rounded-2xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm leading-6 text-yellow-800">
+                  Check your LSU inbox for the verification link before continuing.
+                </div>
+              ) : null}
 
               {error ? (
                 <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-700">

@@ -1,6 +1,17 @@
 package com.studentnest.backend.listings;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "listings")
@@ -10,20 +21,32 @@ public class Listing
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(nullable = false)
     private String title;
-    private Integer price;
-    private String moveInDate;
-    private Integer totalBedrooms;
-    private Integer totalBathrooms;
-    private Integer spotsAvailable;
-    private String unitType;
-    private String description;
-    private String location;
-    private String distanceToCampus;
 
-    public Listing()
-    {
-    }
+    @Column(nullable = false)
+    private String address;
+
+    private Double latitude;
+    private Double longitude;
+    private Integer monthlyRent;
+    private Integer bedroomCount;
+    private Double bathroomCount;
+    private String moveInDate;
+    private Integer availableSpots;
+    private Integer totalSpots;
+    private String imageUrl;
+
+    @Column(length = 5000)
+    private String description;
+
+    @ElementCollection
+    private List<String> amenities = new ArrayList<>();
+
+    private String ownerUid;
+    private String ownerName;
+    private Instant createdAt;
+    private Instant updatedAt;
 
     public Long getId()
     {
@@ -40,14 +63,64 @@ public class Listing
         this.title = title;
     }
 
-    public Integer getPrice()
+    public String getAddress()
     {
-        return price;
+        return address;
     }
 
-    public void setPrice(Integer price)
+    public void setAddress(String address)
     {
-        this.price = price;
+        this.address = address;
+    }
+
+    public Double getLatitude()
+    {
+        return latitude;
+    }
+
+    public void setLatitude(Double latitude)
+    {
+        this.latitude = latitude;
+    }
+
+    public Double getLongitude()
+    {
+        return longitude;
+    }
+
+    public void setLongitude(Double longitude)
+    {
+        this.longitude = longitude;
+    }
+
+    public Integer getMonthlyRent()
+    {
+        return monthlyRent;
+    }
+
+    public void setMonthlyRent(Integer monthlyRent)
+    {
+        this.monthlyRent = monthlyRent;
+    }
+
+    public Integer getBedroomCount()
+    {
+        return bedroomCount;
+    }
+
+    public void setBedroomCount(Integer bedroomCount)
+    {
+        this.bedroomCount = bedroomCount;
+    }
+
+    public Double getBathroomCount()
+    {
+        return bathroomCount;
+    }
+
+    public void setBathroomCount(Double bathroomCount)
+    {
+        this.bathroomCount = bathroomCount;
     }
 
     public String getMoveInDate()
@@ -60,44 +133,34 @@ public class Listing
         this.moveInDate = moveInDate;
     }
 
-    public Integer getTotalBedrooms()
+    public Integer getAvailableSpots()
     {
-        return totalBedrooms;
+        return availableSpots;
     }
 
-    public void setTotalBedrooms(Integer totalBedrooms)
+    public void setAvailableSpots(Integer availableSpots)
     {
-        this.totalBedrooms = totalBedrooms;
+        this.availableSpots = availableSpots;
     }
 
-    public Integer getTotalBathrooms()
+    public Integer getTotalSpots()
     {
-        return totalBathrooms;
+        return totalSpots;
     }
 
-    public void setTotalBathrooms(Integer totalBathrooms)
+    public void setTotalSpots(Integer totalSpots)
     {
-        this.totalBathrooms = totalBathrooms;
+        this.totalSpots = totalSpots;
     }
 
-    public Integer getSpotsAvailable()
+    public String getImageUrl()
     {
-        return spotsAvailable;
+        return imageUrl;
     }
 
-    public void setSpotsAvailable(Integer spotsAvailable)
+    public void setImageUrl(String imageUrl)
     {
-        this.spotsAvailable = spotsAvailable;
-    }
-
-    public String getUnitType()
-    {
-        return unitType;
-    }
-
-    public void setUnitType(String unitType)
-    {
-        this.unitType = unitType;
+        this.imageUrl = imageUrl;
     }
 
     public String getDescription()
@@ -110,23 +173,57 @@ public class Listing
         this.description = description;
     }
 
-    public String getLocation()
+    public List<String> getAmenities()
     {
-        return location;
+        return amenities;
     }
 
-    public void setLocation(String location)
+    public void setAmenities(List<String> amenities)
     {
-        this.location = location;
+        this.amenities = amenities == null ? new ArrayList<>() : amenities;
     }
 
-    public String getDistanceToCampus()
+    public String getOwnerUid()
     {
-        return distanceToCampus;
+        return ownerUid;
     }
 
-    public void setDistanceToCampus(String distanceToCampus)
+    public void setOwnerUid(String ownerUid)
     {
-        this.distanceToCampus = distanceToCampus;
+        this.ownerUid = ownerUid;
+    }
+
+    public String getOwnerName()
+    {
+        return ownerName;
+    }
+
+    public void setOwnerName(String ownerName)
+    {
+        this.ownerName = ownerName;
+    }
+
+    public Instant getCreatedAt()
+    {
+        return createdAt;
+    }
+
+    public Instant getUpdatedAt()
+    {
+        return updatedAt;
+    }
+
+    @PrePersist
+    public void onCreate()
+    {
+        Instant now = Instant.now();
+        createdAt = now;
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    public void onUpdate()
+    {
+        updatedAt = Instant.now();
     }
 }

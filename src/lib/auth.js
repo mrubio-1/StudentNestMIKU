@@ -20,7 +20,8 @@ function getVerificationRedirectUrl() {
     return null;
   }
 
-  const url = new URL(window.location.href);
+  const configuredBaseUrl = import.meta.env.VITE_AUTH_ACTION_BASE_URL;
+  const url = new URL(configuredBaseUrl || window.location.href);
 
   if (
     url.hostname === "127.0.0.1" ||
@@ -31,8 +32,8 @@ function getVerificationRedirectUrl() {
     url.hostname = "localhost";
   }
 
-  url.pathname = "/login";
-  url.search = "?verified=1";
+    url.pathname = "/verify-email";
+    url.search = "";
   url.hash = "";
 
   return url.toString();
@@ -45,7 +46,7 @@ export async function sendStudentVerificationEmail(user) {
     try {
       await sendEmailVerification(user, {
         url: continueUrl,
-        handleCodeInApp: false,
+        handleCodeInApp: true,
       });
 
       return {
